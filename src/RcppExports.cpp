@@ -11,311 +11,166 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
-// cpp_compute_pair_ext
-Rcpp::List cpp_compute_pair_ext(Eigen::Map<Eigen::MatrixXd> CONSTRMAT, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const std::vector<std::vector<std::vector<double>>> LLC, Eigen::Map<Eigen::VectorXd> C_VEC, Eigen::VectorXd THETA, const int CORRFLAG, const int NTHR, const int NLOAD, const int NCORR, const int NVAR, const unsigned int K, const unsigned int L, Eigen::MatrixXd PAIRS_TABLE, const unsigned int SILENTFLAG, const unsigned int GRADFLAG, const int OPTION);
-RcppExport SEXP _lavaan_pl_cpp_compute_pair_ext(SEXP CONSTRMATSEXP, SEXP CONSTRLOGSDSEXP, SEXP LLCSEXP, SEXP C_VECSEXP, SEXP THETASEXP, SEXP CORRFLAGSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP, SEXP KSEXP, SEXP LSEXP, SEXP PAIRS_TABLESEXP, SEXP SILENTFLAGSEXP, SEXP GRADFLAGSEXP, SEXP OPTIONSEXP) {
+// cpp_pl
+Rcpp::List cpp_pl(const Eigen::Map<Eigen::VectorXd> PARAMETER_VECTOR, const Rcpp::List MODEL, const Rcpp::List DATA, const int ORDER);
+RcppExport SEXP _lavaan_pl_cpp_pl(SEXP PARAMETER_VECTORSEXP, SEXP MODELSEXP, SEXP DATASEXP, SEXP ORDERSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type CONSTRMAT(CONSTRMATSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const std::vector<std::vector<std::vector<double>>> >::type LLC(LLCSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type C_VEC(C_VECSEXP);
-    Rcpp::traits::input_parameter< Eigen::VectorXd >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< const int >::type CORRFLAG(CORRFLAGSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type PARAMETER_VECTOR(PARAMETER_VECTORSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type DATA(DATASEXP);
+    Rcpp::traits::input_parameter< const int >::type ORDER(ORDERSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_pl(PARAMETER_VECTOR, MODEL, DATA, ORDER));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_scores
+Rcpp::List cpp_scores(const Eigen::Map<Eigen::VectorXd> PARAMETER_VECTOR, const Rcpp::List MODEL, const Rcpp::List DATA);
+RcppExport SEXP _lavaan_pl_cpp_scores(SEXP PARAMETER_VECTORSEXP, SEXP MODELSEXP, SEXP DATASEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type PARAMETER_VECTOR(PARAMETER_VECTORSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type DATA(DATASEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_scores(PARAMETER_VECTOR, MODEL, DATA));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_sandwich
+Rcpp::List cpp_sandwich(const Eigen::Map<Eigen::VectorXd> PARAMETER_VECTOR, const Rcpp::List MODEL, const Rcpp::List DATA, const bool PAIRVAR);
+RcppExport SEXP _lavaan_pl_cpp_sandwich(SEXP PARAMETER_VECTORSEXP, SEXP MODELSEXP, SEXP DATASEXP, SEXP PAIRVARSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type PARAMETER_VECTOR(PARAMETER_VECTORSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type DATA(DATASEXP);
+    Rcpp::traits::input_parameter< const bool >::type PAIRVAR(PAIRVARSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_sandwich(PARAMETER_VECTOR, MODEL, DATA, PAIRVAR));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_reduced_form
+Rcpp::List cpp_reduced_form(const Eigen::Map<Eigen::VectorXd> PARAMETER_VECTOR, const Rcpp::List MODEL, const Rcpp::List DATA);
+RcppExport SEXP _lavaan_pl_cpp_reduced_form(SEXP PARAMETER_VECTORSEXP, SEXP MODELSEXP, SEXP DATASEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type PARAMETER_VECTOR(PARAMETER_VECTORSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type DATA(DATASEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_reduced_form(PARAMETER_VECTOR, MODEL, DATA));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_saturated
+Rcpp::List cpp_saturated(const Eigen::Map<Eigen::VectorXd> ITEM_PARAMETERS, const Eigen::Map<Eigen::VectorXd> RHO, const Rcpp::List DATA, const int ORDER, const bool SCORES, const bool TRACES, const bool FULL);
+RcppExport SEXP _lavaan_pl_cpp_saturated(SEXP ITEM_PARAMETERSSEXP, SEXP RHOSEXP, SEXP DATASEXP, SEXP ORDERSEXP, SEXP SCORESSEXP, SEXP TRACESSEXP, SEXP FULLSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type ITEM_PARAMETERS(ITEM_PARAMETERSSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type RHO(RHOSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type DATA(DATASEXP);
+    Rcpp::traits::input_parameter< const int >::type ORDER(ORDERSEXP);
+    Rcpp::traits::input_parameter< const bool >::type SCORES(SCORESSEXP);
+    Rcpp::traits::input_parameter< const bool >::type TRACES(TRACESSEXP);
+    Rcpp::traits::input_parameter< const bool >::type FULL(FULLSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_saturated(ITEM_PARAMETERS, RHO, DATA, ORDER, SCORES, TRACES, FULL));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_pairs_freq
+Eigen::VectorXd cpp_pairs_freq(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::VectorXd> CAT, const Rcpp::NumericVector WEIGHTS, const Rcpp::NumericVector STRATA);
+RcppExport SEXP _lavaan_pl_cpp_pairs_freq(SEXP YSEXP, SEXP CATSEXP, SEXP WEIGHTSSEXP, SEXP STRATASEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type CAT(CATSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector >::type WEIGHTS(WEIGHTSSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector >::type STRATA(STRATASEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_pairs_freq(Y, CAT, WEIGHTS, STRATA));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_vector_to_matrices
+Rcpp::List cpp_vector_to_matrices(const Eigen::Map<Eigen::VectorXd> PARAMETER_VECTOR, const Rcpp::List MODEL, const int NTHR);
+RcppExport SEXP _lavaan_pl_cpp_vector_to_matrices(SEXP PARAMETER_VECTORSEXP, SEXP MODELSEXP, SEXP NTHRSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type PARAMETER_VECTOR(PARAMETER_VECTORSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
     Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    Rcpp::traits::input_parameter< const unsigned int >::type K(KSEXP);
-    Rcpp::traits::input_parameter< const unsigned int >::type L(LSEXP);
-    Rcpp::traits::input_parameter< Eigen::MatrixXd >::type PAIRS_TABLE(PAIRS_TABLESEXP);
-    Rcpp::traits::input_parameter< const unsigned int >::type SILENTFLAG(SILENTFLAGSEXP);
-    Rcpp::traits::input_parameter< const unsigned int >::type GRADFLAG(GRADFLAGSEXP);
-    Rcpp::traits::input_parameter< const int >::type OPTION(OPTIONSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_compute_pair_ext(CONSTRMAT, CONSTRLOGSD, LLC, C_VEC, THETA, CORRFLAG, NTHR, NLOAD, NCORR, NVAR, K, L, PAIRS_TABLE, SILENTFLAG, GRADFLAG, OPTION));
+    rcpp_result_gen = Rcpp::wrap(cpp_vector_to_matrices(PARAMETER_VECTOR, MODEL, NTHR));
     return rcpp_result_gen;
 END_RCPP
 }
-// cpp_loadings_theta2vec
-Eigen::VectorXd cpp_loadings_theta2vec(Eigen::Map<Eigen::VectorXd> THETA, const int NTHR, const int NLOAD);
-RcppExport SEXP _lavaan_pl_cpp_loadings_theta2vec(SEXP THETASEXP, SEXP NTHRSEXP, SEXP NLOADSEXP) {
+// cpp_transform_jacobian
+Eigen::MatrixXd cpp_transform_jacobian(const Eigen::Map<Eigen::VectorXd> PARAMETER_VECTOR, const Rcpp::List MODEL, const int NTHR);
+RcppExport SEXP _lavaan_pl_cpp_transform_jacobian(SEXP PARAMETER_VECTORSEXP, SEXP MODELSEXP, SEXP NTHRSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type PARAMETER_VECTOR(PARAMETER_VECTORSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
     Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_loadings_theta2vec(THETA, NTHR, NLOAD));
+    rcpp_result_gen = Rcpp::wrap(cpp_transform_jacobian(PARAMETER_VECTOR, MODEL, NTHR));
     return rcpp_result_gen;
 END_RCPP
 }
-// cpp_loadings_theta2mat
-Eigen::MatrixXd cpp_loadings_theta2mat(Eigen::Map<Eigen::VectorXd> THETA, Eigen::Map<Eigen::MatrixXd> CONSTRMAT, const std::vector<std::vector<std::vector<double>>> LLC, const int NTHR, const int NLOAD);
-RcppExport SEXP _lavaan_pl_cpp_loadings_theta2mat(SEXP THETASEXP, SEXP CONSTRMATSEXP, SEXP LLCSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP) {
+// cpp_lkj_inv
+Eigen::VectorXd cpp_lkj_inv(const Eigen::Map<Eigen::MatrixXd> CORR);
+RcppExport SEXP _lavaan_pl_cpp_lkj_inv(SEXP CORRSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type CONSTRMAT(CONSTRMATSEXP);
-    Rcpp::traits::input_parameter< const std::vector<std::vector<std::vector<double>>> >::type LLC(LLCSEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_loadings_theta2mat(THETA, CONSTRMAT, LLC, NTHR, NLOAD));
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type CORR(CORRSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_lkj_inv(CORR));
     return rcpp_result_gen;
 END_RCPP
 }
-// cpp_loadings_mat2vec
-Eigen::MatrixXd cpp_loadings_mat2vec(Eigen::Map<Eigen::MatrixXd> LOADINGS, Eigen::Map<Eigen::MatrixXd> CONSTRMAT, const int NLOAD);
-RcppExport SEXP _lavaan_pl_cpp_loadings_mat2vec(SEXP LOADINGSSEXP, SEXP CONSTRMATSEXP, SEXP NLOADSEXP) {
+// cpp_sa
+Rcpp::List cpp_sa(const Eigen::Map<Eigen::VectorXd> START, const Eigen::Map<Eigen::MatrixXd> K, const Eigen::Map<Eigen::VectorXd> C, const Rcpp::List MODEL, const Rcpp::List DATA, const int PAIRS_PER_ITERATION, const double ALPHA, const int BURN_EPOCHS, const int SQN_MEMORY, const int AVERAGE_EPOCHS, const double DECAY, const bool COMPUTE_FISHER_INVERSE, const bool QN_INVERSE, const double FISHER_DAMPING, const int SEED, const bool VERBOSE);
+RcppExport SEXP _lavaan_pl_cpp_sa(SEXP STARTSEXP, SEXP KSEXP, SEXP CSEXP, SEXP MODELSEXP, SEXP DATASEXP, SEXP PAIRS_PER_ITERATIONSEXP, SEXP ALPHASEXP, SEXP BURN_EPOCHSSEXP, SEXP SQN_MEMORYSEXP, SEXP AVERAGE_EPOCHSSEXP, SEXP DECAYSEXP, SEXP COMPUTE_FISHER_INVERSESEXP, SEXP QN_INVERSESEXP, SEXP FISHER_DAMPINGSEXP, SEXP SEEDSEXP, SEXP VERBOSESEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type LOADINGS(LOADINGSSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type CONSTRMAT(CONSTRMATSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_loadings_mat2vec(LOADINGS, CONSTRMAT, NLOAD));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_latvar_vec2cmat
-Eigen::MatrixXd cpp_latvar_vec2cmat(Eigen::Map<Eigen::VectorXd> VEC, const int NCORR, const int Q);
-RcppExport SEXP _lavaan_pl_cpp_latvar_vec2cmat(SEXP VECSEXP, SEXP NCORRSEXP, SEXP QSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type VEC(VECSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type Q(QSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_latvar_vec2cmat(VEC, NCORR, Q));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_latvar_vec2dmat
-Eigen::MatrixXd cpp_latvar_vec2dmat(Eigen::Map<Eigen::VectorXd> VEC, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const int NCORR, const int NVAR, const int Q);
-RcppExport SEXP _lavaan_pl_cpp_latvar_vec2dmat(SEXP VECSEXP, SEXP CONSTRLOGSDSEXP, SEXP NCORRSEXP, SEXP NVARSEXP, SEXP QSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type VEC(VECSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    Rcpp::traits::input_parameter< const int >::type Q(QSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_latvar_vec2dmat(VEC, CONSTRLOGSD, NCORR, NVAR, Q));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_latvar_theta2cmat
-Eigen::MatrixXd cpp_latvar_theta2cmat(Eigen::Map<Eigen::VectorXd> THETA, const int NTHR, const int NLOAD, const int NCORR, const int NVAR, const int Q);
-RcppExport SEXP _lavaan_pl_cpp_latvar_theta2cmat(SEXP THETASEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP, SEXP QSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    Rcpp::traits::input_parameter< const int >::type Q(QSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_latvar_theta2cmat(THETA, NTHR, NLOAD, NCORR, NVAR, Q));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_latvar_theta2dmat
-Eigen::MatrixXd cpp_latvar_theta2dmat(Eigen::Map<Eigen::VectorXd> THETA, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const int NTHR, const int NLOAD, const int NCORR, const int NVAR, const int Q);
-RcppExport SEXP _lavaan_pl_cpp_latvar_theta2dmat(SEXP THETASEXP, SEXP CONSTRLOGSDSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP, SEXP QSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    Rcpp::traits::input_parameter< const int >::type Q(QSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_latvar_theta2dmat(THETA, CONSTRLOGSD, NTHR, NLOAD, NCORR, NVAR, Q));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_latvar_theta2mat
-Eigen::MatrixXd cpp_latvar_theta2mat(Eigen::Map<Eigen::VectorXd> THETA, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const int NTHR, const int NLOAD, const int NCORR, const int NVAR, const int Q);
-RcppExport SEXP _lavaan_pl_cpp_latvar_theta2mat(SEXP THETASEXP, SEXP CONSTRLOGSDSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP, SEXP QSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    Rcpp::traits::input_parameter< const int >::type Q(QSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_latvar_theta2mat(THETA, CONSTRLOGSD, NTHR, NLOAD, NCORR, NVAR, Q));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_latvar_mat2vec
-Eigen::VectorXd cpp_latvar_mat2vec(Eigen::Map<Eigen::MatrixXd> S, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const int NCORR, const int NVAR);
-RcppExport SEXP _lavaan_pl_cpp_latvar_mat2vec(SEXP SSEXP, SEXP CONSTRLOGSDSEXP, SEXP NCORRSEXP, SEXP NVARSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type S(SSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_latvar_mat2vec(S, CONSTRLOGSD, NCORR, NVAR));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_latvar_mat2cmat
-Eigen::MatrixXd cpp_latvar_mat2cmat(Eigen::Map<Eigen::MatrixXd> S);
-RcppExport SEXP _lavaan_pl_cpp_latvar_mat2cmat(SEXP SSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type S(SSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_latvar_mat2cmat(S));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_sa_proj
-Eigen::VectorXd cpp_sa_proj(Eigen::Map<Eigen::VectorXd> THETA, Eigen::Map<Eigen::MatrixXd> CONSTRMAT, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const std::vector<std::vector<std::vector<double>>> LLC, Eigen::Map<Eigen::VectorXd> C_VEC, const int CORRFLAG, const int NTHR, const int NLOAD, const int NCORR, const int NVAR);
-RcppExport SEXP _lavaan_pl_cpp_sa_proj(SEXP THETASEXP, SEXP CONSTRMATSEXP, SEXP CONSTRLOGSDSEXP, SEXP LLCSEXP, SEXP C_VECSEXP, SEXP CORRFLAGSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type CONSTRMAT(CONSTRMATSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const std::vector<std::vector<std::vector<double>>> >::type LLC(LLCSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type C_VEC(C_VECSEXP);
-    Rcpp::traits::input_parameter< const int >::type CORRFLAG(CORRFLAGSEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_sa_proj(THETA, CONSTRMAT, CONSTRLOGSD, LLC, C_VEC, CORRFLAG, NTHR, NLOAD, NCORR, NVAR));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_sample_estimators_HJ
-Rcpp::List cpp_sample_estimators_HJ(Eigen::Map<Eigen::VectorXd> THETA, Eigen::Map<Eigen::MatrixXd> FREQ, Eigen::Map<Eigen::MatrixXd> DATA, Eigen::Map<Eigen::VectorXd> C_VEC, Eigen::Map<Eigen::MatrixXd> CONSTRMAT, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const std::vector<std::vector<std::vector<double>>> LLC, int N, int CORRFLAG, const int NTHR, const int NLOAD, const int NCORR, const int NVAR);
-RcppExport SEXP _lavaan_pl_cpp_sample_estimators_HJ(SEXP THETASEXP, SEXP FREQSEXP, SEXP DATASEXP, SEXP C_VECSEXP, SEXP CONSTRMATSEXP, SEXP CONSTRLOGSDSEXP, SEXP LLCSEXP, SEXP NSEXP, SEXP CORRFLAGSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type FREQ(FREQSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type DATA(DATASEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type C_VEC(C_VECSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type CONSTRMAT(CONSTRMATSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const std::vector<std::vector<std::vector<double>>> >::type LLC(LLCSEXP);
-    Rcpp::traits::input_parameter< int >::type N(NSEXP);
-    Rcpp::traits::input_parameter< int >::type CORRFLAG(CORRFLAGSEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_sample_estimators_HJ(THETA, FREQ, DATA, C_VEC, CONSTRMAT, CONSTRLOGSD, LLC, N, CORRFLAG, NTHR, NLOAD, NCORR, NVAR));
-    return rcpp_result_gen;
-END_RCPP
-}
-// pairs_freq
-Eigen::MatrixXd pairs_freq(Eigen::Map<Eigen::MatrixXd> Y, Eigen::Map<Eigen::VectorXd> C_VEC);
-RcppExport SEXP _lavaan_pl_pairs_freq(SEXP YSEXP, SEXP C_VECSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type Y(YSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type C_VEC(C_VECSEXP);
-    rcpp_result_gen = Rcpp::wrap(pairs_freq(Y, C_VEC));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_multiThread_completePairwise
-Rcpp::List cpp_multiThread_completePairwise(const int N, Eigen::Map<Eigen::VectorXd> C_VEC, Eigen::Map<Eigen::MatrixXd> CONSTRMAT, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const std::vector<std::vector<std::vector<double>>> LLC, Eigen::Map<Eigen::VectorXd> THETA, Eigen::Map<Eigen::MatrixXd> FREQ, const int CORRFLAG, const int NTHR, const int NLOAD, const int NCORR, const int NVAR, const int GRFLAG, const int SILENTFLAG);
-RcppExport SEXP _lavaan_pl_cpp_multiThread_completePairwise(SEXP NSEXP, SEXP C_VECSEXP, SEXP CONSTRMATSEXP, SEXP CONSTRLOGSDSEXP, SEXP LLCSEXP, SEXP THETASEXP, SEXP FREQSEXP, SEXP CORRFLAGSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP, SEXP GRFLAGSEXP, SEXP SILENTFLAGSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const int >::type N(NSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type C_VEC(C_VECSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type CONSTRMAT(CONSTRMATSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const std::vector<std::vector<std::vector<double>>> >::type LLC(LLCSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA(THETASEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type FREQ(FREQSEXP);
-    Rcpp::traits::input_parameter< const int >::type CORRFLAG(CORRFLAGSEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
-    Rcpp::traits::input_parameter< const int >::type GRFLAG(GRFLAGSEXP);
-    Rcpp::traits::input_parameter< const int >::type SILENTFLAG(SILENTFLAGSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_multiThread_completePairwise(N, C_VEC, CONSTRMAT, CONSTRLOGSD, LLC, THETA, FREQ, CORRFLAG, NTHR, NLOAD, NCORR, NVAR, GRFLAG, SILENTFLAG));
-    return rcpp_result_gen;
-END_RCPP
-}
-// cpp_plSA2
-Rcpp::List cpp_plSA2(Eigen::Map<Eigen::MatrixXd> FREQ, Eigen::Map<Eigen::MatrixXd> VALFREQ, const int N, Eigen::Map<Eigen::VectorXd> C_VEC, Eigen::Map<Eigen::MatrixXd> CONSTRMAT, Eigen::Map<Eigen::VectorXd> CONSTRLOGSD, const std::vector<std::vector<std::vector<double>>> LLC, Eigen::Map<Eigen::VectorXd> THETA_INIT, Eigen::Map<Eigen::VectorXd> DIH, const int NTHR, const int NLOAD, const int NCORR, const int NVAR, const int PAIRS_PER_ITERATION, const double STEP0, const double STEP1, const double STEP2, const double STEP3, const int BURNE, const int MAXE, const int EPOCHS_PER_CHECK, const int MAX_TOL_COUNTER, const double TOL_BURN, const double TOL_END, const int CHECK_TOL, const int SEED, const bool VERBOSE, bool VERBOSE_ITER);
-RcppExport SEXP _lavaan_pl_cpp_plSA2(SEXP FREQSEXP, SEXP VALFREQSEXP, SEXP NSEXP, SEXP C_VECSEXP, SEXP CONSTRMATSEXP, SEXP CONSTRLOGSDSEXP, SEXP LLCSEXP, SEXP THETA_INITSEXP, SEXP DIHSEXP, SEXP NTHRSEXP, SEXP NLOADSEXP, SEXP NCORRSEXP, SEXP NVARSEXP, SEXP PAIRS_PER_ITERATIONSEXP, SEXP STEP0SEXP, SEXP STEP1SEXP, SEXP STEP2SEXP, SEXP STEP3SEXP, SEXP BURNESEXP, SEXP MAXESEXP, SEXP EPOCHS_PER_CHECKSEXP, SEXP MAX_TOL_COUNTERSEXP, SEXP TOL_BURNSEXP, SEXP TOL_ENDSEXP, SEXP CHECK_TOLSEXP, SEXP SEEDSEXP, SEXP VERBOSESEXP, SEXP VERBOSE_ITERSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type FREQ(FREQSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type VALFREQ(VALFREQSEXP);
-    Rcpp::traits::input_parameter< const int >::type N(NSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type C_VEC(C_VECSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type CONSTRMAT(CONSTRMATSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type CONSTRLOGSD(CONSTRLOGSDSEXP);
-    Rcpp::traits::input_parameter< const std::vector<std::vector<std::vector<double>>> >::type LLC(LLCSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type THETA_INIT(THETA_INITSEXP);
-    Rcpp::traits::input_parameter< Eigen::Map<Eigen::VectorXd> >::type DIH(DIHSEXP);
-    Rcpp::traits::input_parameter< const int >::type NTHR(NTHRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NLOAD(NLOADSEXP);
-    Rcpp::traits::input_parameter< const int >::type NCORR(NCORRSEXP);
-    Rcpp::traits::input_parameter< const int >::type NVAR(NVARSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type START(STARTSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type K(KSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type C(CSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List >::type DATA(DATASEXP);
     Rcpp::traits::input_parameter< const int >::type PAIRS_PER_ITERATION(PAIRS_PER_ITERATIONSEXP);
-    Rcpp::traits::input_parameter< const double >::type STEP0(STEP0SEXP);
-    Rcpp::traits::input_parameter< const double >::type STEP1(STEP1SEXP);
-    Rcpp::traits::input_parameter< const double >::type STEP2(STEP2SEXP);
-    Rcpp::traits::input_parameter< const double >::type STEP3(STEP3SEXP);
-    Rcpp::traits::input_parameter< const int >::type BURNE(BURNESEXP);
-    Rcpp::traits::input_parameter< const int >::type MAXE(MAXESEXP);
-    Rcpp::traits::input_parameter< const int >::type EPOCHS_PER_CHECK(EPOCHS_PER_CHECKSEXP);
-    Rcpp::traits::input_parameter< const int >::type MAX_TOL_COUNTER(MAX_TOL_COUNTERSEXP);
-    Rcpp::traits::input_parameter< const double >::type TOL_BURN(TOL_BURNSEXP);
-    Rcpp::traits::input_parameter< const double >::type TOL_END(TOL_ENDSEXP);
-    Rcpp::traits::input_parameter< const int >::type CHECK_TOL(CHECK_TOLSEXP);
+    Rcpp::traits::input_parameter< const double >::type ALPHA(ALPHASEXP);
+    Rcpp::traits::input_parameter< const int >::type BURN_EPOCHS(BURN_EPOCHSSEXP);
+    Rcpp::traits::input_parameter< const int >::type SQN_MEMORY(SQN_MEMORYSEXP);
+    Rcpp::traits::input_parameter< const int >::type AVERAGE_EPOCHS(AVERAGE_EPOCHSSEXP);
+    Rcpp::traits::input_parameter< const double >::type DECAY(DECAYSEXP);
+    Rcpp::traits::input_parameter< const bool >::type COMPUTE_FISHER_INVERSE(COMPUTE_FISHER_INVERSESEXP);
+    Rcpp::traits::input_parameter< const bool >::type QN_INVERSE(QN_INVERSESEXP);
+    Rcpp::traits::input_parameter< const double >::type FISHER_DAMPING(FISHER_DAMPINGSEXP);
     Rcpp::traits::input_parameter< const int >::type SEED(SEEDSEXP);
     Rcpp::traits::input_parameter< const bool >::type VERBOSE(VERBOSESEXP);
-    Rcpp::traits::input_parameter< bool >::type VERBOSE_ITER(VERBOSE_ITERSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_plSA2(FREQ, VALFREQ, N, C_VEC, CONSTRMAT, CONSTRLOGSD, LLC, THETA_INIT, DIH, NTHR, NLOAD, NCORR, NVAR, PAIRS_PER_ITERATION, STEP0, STEP1, STEP2, STEP3, BURNE, MAXE, EPOCHS_PER_CHECK, MAX_TOL_COUNTER, TOL_BURN, TOL_END, CHECK_TOL, SEED, VERBOSE, VERBOSE_ITER));
+    rcpp_result_gen = Rcpp::wrap(cpp_sa(START, K, C, MODEL, DATA, PAIRS_PER_ITERATION, ALPHA, BURN_EPOCHS, SQN_MEMORY, AVERAGE_EPOCHS, DECAY, COMPUTE_FISHER_INVERSE, QN_INVERSE, FISHER_DAMPING, SEED, VERBOSE));
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_lavaan_pl_cpp_compute_pair_ext", (DL_FUNC) &_lavaan_pl_cpp_compute_pair_ext, 16},
-    {"_lavaan_pl_cpp_loadings_theta2vec", (DL_FUNC) &_lavaan_pl_cpp_loadings_theta2vec, 3},
-    {"_lavaan_pl_cpp_loadings_theta2mat", (DL_FUNC) &_lavaan_pl_cpp_loadings_theta2mat, 5},
-    {"_lavaan_pl_cpp_loadings_mat2vec", (DL_FUNC) &_lavaan_pl_cpp_loadings_mat2vec, 3},
-    {"_lavaan_pl_cpp_latvar_vec2cmat", (DL_FUNC) &_lavaan_pl_cpp_latvar_vec2cmat, 3},
-    {"_lavaan_pl_cpp_latvar_vec2dmat", (DL_FUNC) &_lavaan_pl_cpp_latvar_vec2dmat, 5},
-    {"_lavaan_pl_cpp_latvar_theta2cmat", (DL_FUNC) &_lavaan_pl_cpp_latvar_theta2cmat, 6},
-    {"_lavaan_pl_cpp_latvar_theta2dmat", (DL_FUNC) &_lavaan_pl_cpp_latvar_theta2dmat, 7},
-    {"_lavaan_pl_cpp_latvar_theta2mat", (DL_FUNC) &_lavaan_pl_cpp_latvar_theta2mat, 7},
-    {"_lavaan_pl_cpp_latvar_mat2vec", (DL_FUNC) &_lavaan_pl_cpp_latvar_mat2vec, 4},
-    {"_lavaan_pl_cpp_latvar_mat2cmat", (DL_FUNC) &_lavaan_pl_cpp_latvar_mat2cmat, 1},
-    {"_lavaan_pl_cpp_sa_proj", (DL_FUNC) &_lavaan_pl_cpp_sa_proj, 10},
-    {"_lavaan_pl_cpp_sample_estimators_HJ", (DL_FUNC) &_lavaan_pl_cpp_sample_estimators_HJ, 13},
-    {"_lavaan_pl_pairs_freq", (DL_FUNC) &_lavaan_pl_pairs_freq, 2},
-    {"_lavaan_pl_cpp_multiThread_completePairwise", (DL_FUNC) &_lavaan_pl_cpp_multiThread_completePairwise, 14},
-    {"_lavaan_pl_cpp_plSA2", (DL_FUNC) &_lavaan_pl_cpp_plSA2, 28},
+    {"_lavaan_pl_cpp_pl", (DL_FUNC) &_lavaan_pl_cpp_pl, 4},
+    {"_lavaan_pl_cpp_scores", (DL_FUNC) &_lavaan_pl_cpp_scores, 3},
+    {"_lavaan_pl_cpp_sandwich", (DL_FUNC) &_lavaan_pl_cpp_sandwich, 4},
+    {"_lavaan_pl_cpp_reduced_form", (DL_FUNC) &_lavaan_pl_cpp_reduced_form, 3},
+    {"_lavaan_pl_cpp_saturated", (DL_FUNC) &_lavaan_pl_cpp_saturated, 7},
+    {"_lavaan_pl_cpp_pairs_freq", (DL_FUNC) &_lavaan_pl_cpp_pairs_freq, 4},
+    {"_lavaan_pl_cpp_vector_to_matrices", (DL_FUNC) &_lavaan_pl_cpp_vector_to_matrices, 3},
+    {"_lavaan_pl_cpp_transform_jacobian", (DL_FUNC) &_lavaan_pl_cpp_transform_jacobian, 3},
+    {"_lavaan_pl_cpp_lkj_inv", (DL_FUNC) &_lavaan_pl_cpp_lkj_inv, 1},
+    {"_lavaan_pl_cpp_sa", (DL_FUNC) &_lavaan_pl_cpp_sa, 16},
     {NULL, NULL, 0}
 };
 

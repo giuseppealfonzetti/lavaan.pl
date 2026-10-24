@@ -1,6 +1,5 @@
 Package: lavaan.pl
-Title: Fast pairwise likelihood estimation of factor models for ordinal
-    data
+Title: Fast Pairwise Likelihood Estimation for Latent Variable Models
 Version: 0.1.0.9002
 Authors@R: c(
     person("Giuseppe", "Alfonzetti", , "giuseppe.alfonzetti@uniud.it", role = c("aut", "cre"),
@@ -8,51 +7,41 @@ Authors@R: c(
     person("Haziq", "Jamil", , "haziq.jamil@gmail.com", role = "aut",
            comment = c(ORCID = "0000-0003-3298-1010"))
   )
-Description: The lavaan.pl package provides a fast implementation of numerical
-    and stochastic pairiwse likelihood estimation for latent variable
-    models with ordinal data.
+Description: Provides pairwise stochastic approximation and exact pairwise
+    maximum likelihood estimation for latent variable models with ordinal,
+    numeric, and mixed indicators, extending the 'lavaan' framework with
+    fast C++ routines for estimation, sandwich standard errors, and pairwise
+    likelihood ratio tests.
 License: MIT + file LICENSE
 URL: https://giuseppealfonzetti.github.io/lavaan.pl/
 BugReports: https://github.com/giuseppealfonzetti/lavaan.pl/issues
 Depends:
-    R (>= 3.5)
-Imports: 
-    cli,
-    lavaan,
+    R (>= 4.1.0)
+Imports:
+    cli (>= 3.6.0),
+    grDevices,
+    lavaan (>= 0.7-2),
     methods,
-    mvtnorm,
     numDeriv,
     Rcpp (>= 1.0.11),
-    RcppClock (>= 1.1),
-    RcppEigen (>= 0.3.3.9.3),
     RcppParallel (>= 5.1.7),
-    rlang,
     stats,
-    stringr,
-    ucminf
-Suggests: 
-    knitr,
-    lavaan.bingof,
-    purrr,
-    rmarkdown,
-    sessioninfo,
-    testthat (>= 3.0.0),
-    tidyverse,
-    tinytest,
-    dplyr,
-    tidyr,
-    ggplot2
-LinkingTo: 
+    ucminf,
+    utils
+Suggests:
+    litedown,
+    mizu,
+    parallel,
+    tinyplot,
+    tinytest
+LinkingTo:
     Rcpp,
-    RcppClock,
     RcppEigen,
     RcppParallel
-VignetteBuilder: 
-    knitr
-Remotes: 
-    haziqj/lavaan.bingof
-Config/testthat/edition: 3
+SystemRequirements: GNU make
+VignetteBuilder:
+    litedown
 Encoding: UTF-8
 LazyData: true
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
+Config/roxygen2/version: 8.1.0
