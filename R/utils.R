@@ -1,151 +1,97 @@
+# Shared low-level utilities used across lavaan.pl.
 
-#' Extract latent covariance matrix from unconstrained parameter vector
-#'
-#' @param THETA Unconstrained parameter vector
-#' @param CONSTRLOGSD  \eqn{Q}-dimensional vector. Elements set to `NA` refers to free latent log standard deviations parameters. Elements set to numerical values denote fixed values constraints.
-#' @param NTHR Number of thresholds parameters.
-#' @param NLOAD Number of free loadings parameters
-#' @param NCORR Number of free latent correlations parameters.
-#' @param NVAR Number of free latent variance parameters.
-#' @param Q Number of latent variables
-#'
-#' @return
-#' Latent covariance matrix of dimension  \eqn{Q*Q}.
-#'
-#' @export
-get_S <- function(THETA, CONSTRLOGSD, NTHR, NLOAD, NCORR, NVAR, Q){
-  THETA <- check_theta(THETA)
-  return(cpp_latvar_theta2mat(THETA, CONSTRLOGSD, NTHR, NLOAD, NCORR, NVAR, Q))
+# Null-coalescing operator (R 4.1 compatibility shim; base R added %||% in 4.4).
+# @param x Value, used unless NULL.
+# @param y Fallback.
+`%||%` <- function(x, y) {
+  if (is.null(x)) y else x
 }
 
-
-#' Extract latent correlation matrix from unconstrained parameter vector
-#'
-#' @param THETA Unconstrained parameter vector
-#' @param NTHR Number of thresholds parameters.
-#' @param NLOAD Number of free loadings parameters
-#' @param NCORR Number of free latent correlations parameters.
-#' @param NVAR Number of free latent variance parameters.
-#' @param Q Number of latent variables
-#'
-#' @return Latent correlation matrix
-#'
-#' @export
-get_R <- function(THETA, NTHR, NLOAD, NCORR, NVAR, Q){
-  Q <- check_q(Q)
-  THETA <- check_theta(THETA)
-  R <- cpp_latvar_theta2cmat(THETA, NTHR, NLOAD, NCORR, NVAR, Q)
-  return(R)
+# Abort unless `x` is TRUE or FALSE.
+# @param x Value to check.
+# @param name Argument name for the message.
+check_flag <- function(x, name) {
+  if (!is.logical(x) || length(x) != 1L || is.na(x)) {
+    cli_abort(
+      "{.arg {name}} must be {.code TRUE} or {.code FALSE}.",
+      class = "lavaanpl_args",
+      call = NULL
+    )
+  }
+  invisible(x)
 }
 
-#' Extract vector of latent correlations from unconstrained parameter vector
-#'
-#' @param THETA Unconstrained parameter vector
-#' @param NTHR Number of thresholds parameters.
-#' @param NLOAD Number of free loadings parameters
-#' @param NCORR Number of free latent correlations parameters.
-#' @param NVAR Number of free latent variance parameters.
-#' @param Q Number of latent variables
-#'
-#' @return Vector of latent correlations
-#'
-#' @export
-#' @export
-get_corr <- function(THETA, NTHR, NLOAD, NCORR, NVAR, Q){
-  Q <- check_q(Q)
-  THETA <- check_theta(THETA)
-
-  R <- cpp_latvar_theta2cmat(THETA, NTHR, NLOAD, NCORR, NVAR, Q)
-  out <- R[upper.tri(R)]
-
-  return(out)
+# Abort with class `lavaanpl_unsupported`.
+# @param msg cli message.
+# @param .envir Frame for cli interpolation.
+unsupported <- function(msg, .envir = parent.frame()) {
+  cli_abort(msg, class = "lavaanpl_unsupported", call = NULL, .envir = .envir)
 }
 
-#' Extract free loadings from parameter vector
-#'
-#' @param THETA Unconstrained parameter vector
-#' @param NTHR Number of thresholds parameters.
-#' @param NLOAD Number of free loadings parameters
-#'
-#'@export
-get_lambda <- function(THETA, NTHR, NLOAD){
-  THETA <- check_theta(THETA)
-
-  lambda <- cpp_loadings_theta2vec(THETA, NTHR, NLOAD)
-
-  return(lambda)
+# Abort with class `lavaanpl_invalid_control` unless `ok`.
+# @param ok Result of the check.
+# @param name Control option name.
+# @param rule What the option must be.
+check_control <- function(ok, name, rule) {
+  if (!ok) {
+    cli_abort(
+      "{.arg {name}} must be {rule}.",
+      class = "lavaanpl_invalid_control",
+      call = NULL
+    )
+  }
+  invisible(NULL)
 }
 
-#' Get full parameter vector
-#'
-#' @description
-#' Assemble the parameter vector starting from the threshold vector,
-#' the latent covariance matrix and the loading matrix
-#'
-#' @param THRESHOLDS Numerical vector of thresholds parameters.
-#' If all the \eqn{p} items have \eqn{c} possible categories, it contains
-#' \eqn{p(c-1)} elements.
-#' @param LOADINGS Numerical matrix of dimension \eqn{p*q},
-#' where \eqn{q} is the number of latent variables.
-#' @param LATENT_COV Latent covariance matrix of dimension \eqn{q*q}.
-#' @param CAT Integer vector storing the possible number of categories
-#' for each item. Values must be ordered following items order in the dataset.
-#' @param CONSTRMAT \eqn{p*q}-dimensional matrix. Elements set to `NA` refers to free loading parameters. Elements set to numerical values denote fixed values constraints.
-#' @param CONSTRVAR \eqn{q}-dimensional vector. Elements set to `NA` refers to free latent variance parameters. Elements set to numerical values denote fixed values constraints.
-#' @param CORRFLAG Logical indicator. Set it to `FALSE` if the latent variables are independent. Set it `TRUE` otherwise.
-#' @param STDLV Logical indicator. Set it to `TRUE` to fix latent variables scale. Set it `FALSE` to fix loadings scale.
-
-#' @export
-get_theta <- function(THRESHOLDS, LOADINGS, LATENT_COV, CAT, CONSTRMAT, CONSTRVAR, CORRFLAG, STDLV){
-
-  CONSTRMAT <- check_cnstr_loadings(CONSTRMAT, STDLV=STDLV)
-  CONSTRLOGSD <- check_cnstr_latvar(CONSTRVAR, Q=ncol(CONSTRMAT), STDLV=STDLV)
-  THRESHOLDS <- check_thresholds(THRESHOLDS, CAT)
-  LOADINGS <- check_loadings(LOADINGS)
-  LATENT_COV <- check_latcov(LATENT_COV)
-
-
-  stopifnot(dim(LOADINGS)==dim(CONSTRMAT))
-  stopifnot(ncol(LOADINGS)==ncol(LATENT_COV))
-  stopifnot(length(THRESHOLDS)==(sum(CAT)-nrow(CONSTRMAT)))
-
-
-
-  load_vec <- cpp_loadings_mat2vec(LOADINGS, CONSTRMAT, sum(is.na(CONSTRMAT)))
-
-  q <- ncol(CONSTRMAT)
-  ncorr <- if(CORRFLAG) q*(q-1)/2 else 0
-
-  lat_vec <- cpp_latvar_mat2vec(S=LATENT_COV,
-                                CONSTRLOGSD = CONSTRLOGSD,
-                                NCORR = ncorr,
-                                NVAR = sum(is.na(CONSTRLOGSD)))
-
-  theta <- c(THRESHOLDS, load_vec, lat_vec)
-  return(theta)
+# TRUE for one finite number.
+# @param x Value to check.
+is_finite_scalar <- function(x) {
+  is.numeric(x) && length(x) == 1L && is.finite(x)
 }
 
+# Evaluate `expr` while preserving the caller's .Random.seed (seeding
+# with `seed` for deterministic internal draws).
+# @param expr Expression to evaluate.
+# @param seed Seed for the draws.
+with_rng_kept <- function(expr, seed) {
+  old_seed <- get0(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  # restore the caller's seed, or remove the one set here
+  on.exit(
+    {
+      if (is.null(old_seed)) {
+        if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+          rm(".Random.seed", envir = .GlobalEnv)
+        }
+      } else {
+        assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      }
+    },
+    add = TRUE
+  )
+  set.seed(as.integer(seed))
+  force(expr)
+}
 
-#' #' Extract estimation trajectories
-#' #'
-#' #' Extract trajectories of interest along the stochastic optimisation
-#' #' from a fitted object
-#' #'
-#' #' @param MOD_OBJ Output of [fit_plFA].
-#' #' @param PATH_LAB Label for the trajectory of interest. Use "path_av_theta"
-#' #' for the averaged parameters trajectories.
-#' #'
-#' #'@export
-#' get_tidy_path <- function(MOD_OBJ, PATH_LAB){
-#'   iters <- MOD_OBJ$iterations_subset
-#'   path  <- MOD_OBJ$fit[[PATH_LAB]]
-#'
-#'   out <- dplyr::mutate(dplyr::tibble(iter = iters),
-#'       path_chosen = split(t(path), rep(1:nrow(path), each = ncol(path)))
-#'     )
-#'
-#'   colnames(out) <- c('iter', PATH_LAB)
-#'
-#'   return(out)
-#' }
+# Evaluate `expr` with RcppParallel configured to `ncores` threads, restoring
+# the previous thread setting on exit (safe across nested calls).
+# @param ncores Number of threads.
+# @param expr Expression to evaluate.
+with_rcpp_threads <- function(ncores, expr) {
+  old_threads <- Sys.getenv("RCPP_PARALLEL_NUM_THREADS", unset = NA)
+  RcppParallel::setThreadOptions(numThreads = ncores)
+  on.exit(
+    if (is.na(old_threads) || !nzchar(old_threads)) {
+      RcppParallel::setThreadOptions(numThreads = "auto")
+    } else {
+      RcppParallel::setThreadOptions(numThreads = as.integer(old_threads))
+    },
+    add = TRUE
+  )
+  force(expr)
+}
 
+# One key per row, for matching identical rows.
+# @param x Matrix or data frame.
+row_keys <- function(x) {
+  do.call(paste, unname(as.data.frame(x)))
+}
