@@ -1,16 +1,16 @@
 ---
 title: "Data generation"
-output: rmarkdown::html_vignette
+output: litedown::html_format
 vignette: >
   %\VignetteIndexEntry{Data generation}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{litedown::vignette}
   %\VignetteEncoding{UTF-8}
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(
+litedown::reactor(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#> "
 )
 ```
 
@@ -18,73 +18,37 @@ knitr::opts_chunk$set(
 library(lavaan.pl)
 ```
 
-Example taken from test files. Need to edit.
+Ordinal data for a factor model with many items can be simulated with `lavaan::simulateData()`, writing the population model with `paste()`.
 
 ```{r}
 # p = number of items, q = number of latent variables, n = number of observations
-p <- 30; q <- 8; n <- 1000
+p <- 30; q <- 5; n <- 1000
+items <- paste0("y", 1:p)
+factors <- paste0("F", 1:q)
+factor_of <- rep(seq_len(q), each = p / q)
 
-# Thresholds vector for each item
-thr <- c(-1.5, 0, 1.5)
-cat <- rep(length(thr)+1, p)
-nthr <- sum(cat)-p
-
-#### free correlation matrix and latent variances ######
+# Random loadings and latent correlations, the same thresholds for every item
 set.seed(123)
-  stdlv <- FALSE
-  corrflag <- TRUE
+loadings <- runif(p, .4, .8)
+R <- cov2cor(crossprod(matrix(rnorm(q * q), q)) + diag(q))
+thr <- c(-1.5, 0, 1.5)
 
-  # Simple loading matrix constraints
-  A <- build_constrMat(P = p, Q = q, STRUCT = 'simple')
-  llc <- NULL
-  A <- lavaan.pl:::check_cnstr_loadings(A, stdlv, LLC=llc)
-  # Draw some random loadings according to constraints
-  Load <- gen_loadings(CONSTRMAT = A, STDLV = stdlv, LLC=llc)
-  nload <- sum(is.na(A))
-
-  # Generate random latent correlation matrix
-  tcorrvec <- rep(0, q*(q-1)/2); if(corrflag) tcorrvec <- rnorm(q*(q-1)/2)
-  ncorr <- if(corrflag)q*(q-1)/2 else 0
-  R <- lavaan.pl:::cpp_latvar_vec2cmat(VEC=tcorrvec, NCORR=ncorr, Q=q)
-
-
-  # Generate random latent variances
-  constr_var <- rep(NA, q)
-  constr_lsd <- lavaan.pl:::check_cnstr_latvar(constr_var, q, stdlv)
-  nvar  <- sum(is.na(constr_lsd))
-  tsdvec <- constr_lsd
-  tsdvec[is.na(constr_lsd)] <- rnorm(sum(is.na(constr_lsd)), -.25, .1)
-  Dmat <- diag(exp(tsdvec),q,q)
-
-  S <- Dmat %*% R %*% Dmat
-
-  # Dimensions
-
-  d <- nthr + nload + ncorr + nvar
-  d
-
-
-  #
-  theta <- get_theta(
-    THRESHOLDS = rep(thr, p),
-    LOADINGS = Load,
-    LATENT_COV = S,
-    CAT = cat,
-    CONSTRMAT = A,
-    CONSTRVAR = exp(constr_lsd)^2,
-    CORRFLAG = corrflag,
-    STDLV = stdlv
-  )
-
-
-  dat <- sim_data(
-    SAMPLE_SIZE = n,
-    LOADINGS = Load,
-    THRESHOLDS = thr,
-    LATENT_COV = S)
-  constr_list <- list(CONSTRMAT=A, CORRFLAG=corrflag, CONSTRVAR=exp(constr_lsd)^2, STDLV=stdlv, LLC=llc)
-  
-head(dat)
+pairs <- which(upper.tri(R), arr.ind = TRUE)
+population <- c(
+  paste(factors, "=~", tapply(paste0(loadings, "*", items), factor_of, paste, collapse = " + ")),
+  paste0(factors[pairs[, 1]], " ~~ ", R[pairs], "*", factors[pairs[, 2]]),
+  paste0(factors, " ~~ 1*", factors),
+  paste0(items, " | ", paste0(thr, "*t", seq_along(thr), collapse = " + "))
+)
+dat <- lavaan::simulateData(population, sample.nobs = n, seed = 123)
+head(dat[, 1:6])
 ```
 
+The model to fit has the same structure, with free parameters.
 
+```{r}
+model <- paste(factors, "=~", tapply(items, factor_of, paste, collapse = " + "))
+fit <- pmlcfa(model, dat, std.lv = TRUE)
+pe <- parameterEstimates(fit)
+head(data.frame(pe[pe$op == "=~", c("lhs", "op", "rhs", "est", "se")], true = loadings))
+```

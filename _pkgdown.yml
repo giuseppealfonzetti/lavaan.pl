@@ -1,6 +1,7 @@
 url: https://giuseppealfonzetti.github.io/lavaan.pl
 template:
   bootstrap: 5
+  math-rendering: mathjax
 
 authors:
   Giuseppe Alfonzetti:
@@ -14,48 +15,38 @@ home:
 
 navbar:
   structure:
-    left: [intro, reference, manuscript, articles, tutorials, news]
-    right: [search, twitter, github, lightswitch]
-  # components:
-  #   manuscript:
-  #     text: Manuscript
-  #     href: manuscript/index.html    
+    left: [intro, reference, articles, news]
+    right: [search, github, lightswitch]
 
 reference:
-  - title: lavaan wrapper
+  - title: Pairwise likelihood estimation
+    desc: Main lavaan-style functions and optimisation controls.
     contents:
-      - cfa
+      - lavaan.pl
+      - lavaanpl_control
 
-  - title: Original functions
+  - title: Methods & inference
     contents:
-      - fit_plFA
-      - getPar
-      - contains("compute")
-      - contains("show")
+      - lavaan.pl-class
+      - summary
+      - parameterEstimates
+      - standardizedSolution
+      - fitMeasures
+      - logLik
+      - lavTestLRT
+      - lavScores
+      - bootstrapLavaan
+      - residuals
+      - update
+      - lavInspect
+      - lavaanpl_diagnostics
+      - plot.lavaan.pl
 
-  - title: Generating data
-    contents:
-      - sim_data
-      -  contains("gen")
-
-  - title: Utilities
-    contents:
-      - build_constrMat
-      - contains("get")
-      - contains("estimate")
-      - extract_par
-      - pairs_freq
-      - contains("extract")
-
-  - title: C++ exports
-    contents:
-      - contains("cpp")
-
-  - title: Data sets
+  - title: Data
     contents:
       - LSAT
       - bfi
 
-  - title: S4 classes
+  - title: Utility functions
     contents:
-      - contains("class")
+      - get_lavaanpl_internal

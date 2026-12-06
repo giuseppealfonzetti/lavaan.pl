@@ -3,9 +3,15 @@
 ^LICENSE\.md$
 ^README\.Rmd$
 ^cran-comments\.md$
-playground.R
+^local$
 ^\.github$
 ^codecov\.yml$
 ^_pkgdown\.yml$
 ^docs$
 ^pkgdown$
+^\.covrignore$
+^\.DS_Store$
+^\.Rhistory$
+^air\.toml$
+^\.git-blame-ignore-revs$
+^README__files$

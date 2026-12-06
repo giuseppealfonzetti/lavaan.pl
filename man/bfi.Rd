@@ -3,36 +3,48 @@
 \docType{data}
 \name{bfi}
 \alias{bfi}
-\title{25 Personality items representing 5 factors}
+\title{25 Personality Items Representing 5 Factors}
 \format{
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2236 rows and 28 columns.
+A data frame with 2236 complete-case rows and 28 columns.
 }
 \source{
-The items are from the ipip (Goldberg, 1999).  The data are from the SAPA project (Revelle, Wilt and Rosenthal, 2010) , collected Spring, 2010 ( \url{https://www.sapa-project.org/}).
+International Personality Item Pool (Goldberg, 1999) and the SAPA
+project (Revelle, Wilt, & Rosenthal, 2010, \url{https://www.sapa-project.org/}).
 }
 \usage{
 bfi
 }
 \description{
-25 personality self report items taken from the International Personality Item Pool (ipip.ori.org) were included as part of the Synthetic Aperture Personality Assessment (SAPA) web based personality assessment project.  The data from 2800 subjects are included here as a demonstration set for scale construction, factor analysis, and Item Response Theory analysis.  Three additional demographic variables (sex, education, and age) are also included.
+Twenty-five personality self-report items taken from the International
+Personality Item Pool (IPIP) and collected as part of the Synthetic Aperture
+Personality Assessment (SAPA) project, together with three demographic
+variables (\code{gender}, \code{education}, and \code{age}).
 }
 \details{
-Unlike the \code{psych::bfi} data set, our data set in this package
-retains only complete cases of all variables.
+Unlike \code{psych::bfi}, this data set retains only complete cases
+across all variables.
 }
 \note{
-The bfi data set and items should not be confused with the BFI (Big Five Inventory) of Oliver John and colleagues (John, O. P., Donahue, E. M., & Kentle, R. L. (1991). The Big Five Inventory--Versions 4a and 54. Berkeley, CA: University of California,Berkeley, Institute of Personality and Social Research.)
+The \code{bfi} data set should not be confused with the Big Five Inventory
+(BFI) of John, Donahue, and Kentle (1991).
 }
 \examples{
-library(tidyverse)
-glimpse(bfi)
-
+str(bfi)
 }
 \references{
-Goldberg, L.R. (1999) A broad-bandwidth, public domain, personality inventory measuring the lower-level facets of several five-factor models. In Mervielde, I. and Deary, I. and De Fruyt, F. and Ostendorf, F. (eds) Personality psychology in Europe. 7. Tilburg University Press. Tilburg, The Netherlands.
+Goldberg, L. R. (1999). A broad-bandwidth, public domain, personality
+inventory measuring the lower-level facets of several five-factor models. In
+I. Mervielde, I. Deary, F. De Fruyt, & F. Ostendorf (Eds.), \emph{Personality
+Psychology in Europe} (Vol. 7). Tilburg University Press.
 
-Revelle, W., Wilt, J.,  and Rosenthal, A. (2010)  Individual Differences in Cognition: New Methods for examining the Personality-Cognition Link In Gruszka, A.  and Matthews, G. and Szymura, B. (Eds.) Handbook of Individual Differences in Cognition: Attention, Memory and Executive Control, Springer.
+Revelle, W., Wilt, J., & Rosenthal, A. (2010). Individual differences in
+cognition: New methods for examining the personality-cognition link. In A.
+Gruszka, G. Matthews, & B. Szymura (Eds.), \emph{Handbook of Individual
+Differences in Cognition}. Springer.
 
-Revelle, W,  Condon, D.M.,  Wilt, J.,  French, J.A., Brown, A.,  and  Elleman, L.G. (2016) Web and phone based data collection using planned missing designs. In  Fielding, N.G.,  Lee, R.M. and  Blank, G. (Eds). SAGE Handbook of Online Research Methods (2nd Ed), Sage Publcations.
+Revelle, W., Condon, D. M., Wilt, J., French, J. A., Brown, A., & Elleman,
+L. G. (2016). Web and phone based data collection using planned missing
+designs. In N. G. Fielding, R. M. Lee, & G. Blank (Eds.), \emph{The SAGE Handbook
+of Online Research Methods} (2nd ed.). Sage Publications.
 }
 \keyword{datasets}
