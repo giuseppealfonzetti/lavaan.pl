@@ -30,7 +30,7 @@
 #' @importFrom cli cli_abort
 #' @importFrom cli cli_inform
 #' @importFrom cli cli_warn
-#' @importFrom methods as is new setClass setMethod
+#' @importFrom methods as is new setClass setMethod slot<-
 #' @importFrom Rcpp sourceCpp
 #' @importFrom RcppParallel RcppParallelLibs setThreadOptions
 #' @useDynLib lavaan.pl, .registration = TRUE

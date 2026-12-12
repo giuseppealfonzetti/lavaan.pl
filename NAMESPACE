@@ -74,6 +74,7 @@ importFrom(lavaan,
   vcov
 )
 importFrom(methods,
+  "slot<-",
   as,
   is,
   new,
