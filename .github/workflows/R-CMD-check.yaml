@@ -44,7 +44,7 @@ jobs:
               r: "4.1",
               label: "(R floor)",
               dependencies: '"hard"',
-              extra_packages: "any::rcmdcheck, any::tinytest, local::.",
+              extra_packages: "any::rcmdcheck, any::tinytest",
               force_suggests: "false",
               build_args: 'c("--no-manual", "--no-build-vignettes")',
               check_args: 'c("--no-manual", "--as-cran", "--ignore-vignettes")'
