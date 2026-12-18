@@ -11,7 +11,7 @@ fit_parameters <- function(fit) {
       fit$lavaan_map$names[pmax(lav_idx, 1L)],
       parameter_names(fit$data, fit$model)
     ),
-    block = fit$blocks,
+    block = lavaan_blocks(fit$model, fit$data$nthr),
     estimate = transform_parameters(
       fit$model,
       fit$parameter_vector,

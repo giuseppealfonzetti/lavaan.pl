@@ -86,6 +86,21 @@ engine_constraint_types <- function(model, nthr) {
   type
 }
 
+# lavaan model matrix of each engine parameter slot.
+# @param model Group model or `lavaanpl_groups` model.
+# @param nthr Number of thresholds.
+lavaan_blocks <- function(model, nthr) {
+  type <- engine_constraint_types(model, nthr)
+  map <- c(
+    eta = "psi",
+    logsd = "psi",
+    logrsd = "theta",
+    logdelta = "delta",
+    kappa = "gamma"
+  )
+  ifelse(type %in% names(map), map[type], type)
+}
+
 # Residual standard deviations (theta / numeric) or delta (delta), NA if free.
 # @param model Group model.
 item_scales <- function(model) {

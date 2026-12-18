@@ -1,10 +1,10 @@
 #' Plots of the optimisation
 #'
-#' Traces of the optimisation across epochs, a pass over all pairs, with a background band for each phase.
+#' Traces of the optimisation across epochs (SA) or iterations (QN), with a background band for each phase.
 #'
 #' @param x A `lavaan.pl` object from [lavaan.pl()].
 #' @param type `"trace"`, `"objective"`, or `"noise"` (stochastic approximation only).
-#' @param blocks Parameter blocks to show, such as `"lambda"` or `"tau"`. If `NULL`, all of them.
+#' @param blocks lavaan model matrices to show, such as `"lambda"` or `"psi"`. If `NULL`, all of them.
 #' @param ... Unused.
 #' @return The plotted data, invisibly. Without the `tinyplot` package, a warning and the data.
 #' @seealso [lavaanpl_diagnostics()]
@@ -27,6 +27,7 @@ plot.lavaan.pl <- function(
     1:4,
     c("Burn-in", "Fisher", "Averaged", "QN")
   )
+  block <- lavaan_blocks(fit$model, fit$data$nthr)
   long <- switch(
     type,
     trace = do.call(
@@ -38,7 +39,7 @@ plot.lavaan.pl <- function(
             phase = ph,
             estimate = transform_parameters(fit$model, vector, fit$data$nthr),
             id = seq_along(vector),
-            block = fit$blocks
+            block = block
           )
         },
         epoch,
@@ -119,6 +120,7 @@ plot.lavaan.pl <- function(
   )
   if (type == "trace")
     bands <- merge(bands, data.frame(block = unique(long$block)))
+  leg <- if (sum(shown) > 1L) list(title = NULL) else FALSE
   y <- if (type == "trace") long$estimate else long$objective
   lim <- range(y) + c(-0.04, 0.04) * diff(range(y))
   tinyplot::tinyplot(
@@ -134,8 +136,13 @@ plot.lavaan.pl <- function(
     col = NA,
     fill = grDevices::palette.colors(4, "Tableau 10", alpha = 0.2)[shown],
     yaxs = "i",
-    legend = list(title = NULL),
-    xlab = "Epochs",
+    legend = leg,
+    xlab = switch(
+      fit$method,
+      SA = "Epochs",
+      QN = "Iterations",
+      "Epochs / QN iterations"
+    ),
     ylab = if (type == "trace") "Estimates" else
       "Negative pairwise log-likelihood per unit",
     theme = "clean2"

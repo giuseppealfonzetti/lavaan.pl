@@ -33,6 +33,7 @@
 #' @importFrom methods as is new setClass setMethod slot<-
 #' @importFrom Rcpp sourceCpp
 #' @importFrom RcppParallel RcppParallelLibs setThreadOptions
+#' @importFrom rlang abort
 #' @useDynLib lavaan.pl, .registration = TRUE
 ## usethis namespace: end
 NULL

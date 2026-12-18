@@ -11,7 +11,7 @@
 
 \item{type}{\code{"trace"}, \code{"objective"}, or \code{"noise"} (stochastic approximation only).}
 
-\item{blocks}{Parameter blocks to show, such as \code{"lambda"} or \code{"tau"}. If \code{NULL}, all of them.}
+\item{blocks}{lavaan model matrices to show, such as \code{"lambda"} or \code{"psi"}. If \code{NULL}, all of them.}
 
 \item{...}{Unused.}
 }
@@ -19,7 +19,7 @@
 The plotted data, invisibly. Without the \code{tinyplot} package, a warning and the data.
 }
 \description{
-Traces of the optimisation across epochs, a pass over all pairs, with a background band for each phase.
+Traces of the optimisation across epochs (SA) or iterations (QN), with a background band for each phase.
 }
 \seealso{
 \code{\link[=lavaanpl_diagnostics]{lavaanpl_diagnostics()}}

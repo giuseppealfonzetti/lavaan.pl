@@ -308,10 +308,10 @@ Consult diagnostics:
 
 ``` r
 lavaanpl_diagnostics(fit)
-#> QN fit: converged (0.123 s) 
+#> QN fit: converged (0.125 s) 
 #> 
 #>  phase epochs seconds
-#>     QN     86   0.123
+#>     QN     86   0.125
 #> 
 #>   Observed information positive definite: TRUE
 #>   Largest coordinate one-Newton-step/standard error: 1.5e-05 (opn~~agr)
@@ -337,10 +337,10 @@ Extract coefficients
 
 ``` r
 head(coef(fit), 10)
-#>    opn=~O1    opn=~O2    opn=~O3    opn=~O4    opn=~O5    con=~C1    con=~C2 
-#>  0.6474225 -0.4443225  0.8077937  0.1355668 -0.4862493  0.5644091  0.5707372 
-#>    con=~C3    con=~C4    con=~C5 
-#>  0.5430031 -0.7602731 -0.7055650 
+#>    opn=~O1    opn=~O2    opn=~O3    opn=~O4    opn=~O5    con=~C1 
+#>  0.6474225 -0.4443225  0.8077937  0.1355668 -0.4862493  0.5644091 
+#>    con=~C2    con=~C3    con=~C4    con=~C5 
+#>  0.5707372  0.5430031 -0.7602731 -0.7055650 
 head(parameterestimates(fit, se = TRUE))
 ```
 |lhs|op|rhs|est|se|z|pvalue|ci.lower|ci.upper|
@@ -401,9 +401,12 @@ print(lavTestLRT(fit, fit_restricted))
 #> 
 #> Mean and Variance Adjusted Chi-Squared Difference Test (method = “mean.var.adjusted.PLRT”, lavaan.pl)
 #> 
-#>                 Df  PL_AIC  PL_BIC  Chisq Chisq diff Df diff Pr(>Chisq)    
-#> fit            265 4268144 4286081 4584.0                                  
-#> fit_restricted 266 4268274 4286159 4732.2     17.005       1  3.728e-05 ***
+#>                 Df  PL_AIC  PL_BIC  Chisq Chisq diff Df diff
+#> fit            265 4268144 4286081 4584.0                   
+#> fit_restricted 266 4268274 4286159 4732.2     17.005       1
+#>                Pr(>Chisq)    
+#> fit                          
+#> fit_restricted  3.728e-05 ***
 #> ---
 #> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
 ```
@@ -444,17 +447,18 @@ sessionInfo()
 #> Running under: macOS Golden Gate 27.0.1
 #> 
 #> Matrix products: default
-#> BLAS:   /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRblas.0.dylib 
+#> BLAS:   /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBLAS.dylib 
 #> LAPACK: /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRlapack.dylib;  LAPACK version 3.12.1
 #> 
 #> locale:
-#> [1] C.UTF-8/C.UTF-8/C.UTF-8/C/C.UTF-8/C.UTF-8
+#> [1] en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/C/en_US.UTF-8/en_US.UTF-8
 #> 
 #> time zone: Europe/Rome
 #> tzcode source: internal
 #> 
 #> attached base packages:
-#> [1] stats     graphics  grDevices utils     datasets  methods   base     
+#> [1] stats     graphics  grDevices utils     datasets  methods  
+#> [7] base     
 #> 
 #> other attached packages:
 #> [1] semPlot_1.2.0        lavaan.pl_0.1.0.9002

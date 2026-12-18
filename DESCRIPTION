@@ -25,6 +25,7 @@ Imports:
     numDeriv,
     Rcpp (>= 1.0.11),
     RcppParallel (>= 5.1.7),
+    rlang (>= 1.1.0),
     stats,
     ucminf,
     utils
@@ -38,7 +39,7 @@ LinkingTo:
     Rcpp,
     RcppEigen,
     RcppParallel
-SystemRequirements: GNU make
+SystemRequirements: C++17, GNU make
 VignetteBuilder:
     litedown
 Encoding: UTF-8

@@ -82,4 +82,5 @@ importFrom(methods,
   setMethod,
   show
 )
+importFrom(rlang,abort)
 useDynLib(lavaan.pl, .registration = TRUE)
