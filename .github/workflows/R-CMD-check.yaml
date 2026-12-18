@@ -45,6 +45,7 @@ jobs:
               label: "(R floor)",
               dependencies: '"hard"',
               extra_packages: "any::rcmdcheck, any::tinytest",
+              install_pandoc: "false",
               force_suggests: "false",
               build_args: 'c("--no-manual", "--no-build-vignettes")',
               check_args: 'c("--no-manual", "--as-cran", "--ignore-vignettes")'
@@ -69,6 +70,7 @@ jobs:
         with:
           dependencies: ${{ matrix.config.dependencies || '"all"' }}
           extra-packages: ${{ matrix.config.extra_packages || 'any::rcmdcheck' }}
+          install-pandoc: ${{ matrix.config.install_pandoc }}
           needs: check
 
       - name: Install lavaan devel from GitHub

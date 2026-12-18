@@ -36,12 +36,12 @@
 #' Katsikatsou, M., Moustaki, I., Yang-Wallentin, F., & Jöreskog, K. G. (2012).
 #' Pairwise likelihood estimation for factor analysis models with ordinal data.
 #' *Computational Statistics & Data Analysis*, 56(12), 4243--4258.
-#' <https://doi.org/10.1016/j.csda.2012.04.010>
+#' \doi{10.1016/j.csda.2012.04.010}
 #'
 #' Alfonzetti, G., Bellio, R., Chen, Y., & Moustaki, I. (2025). Pairwise
 #' stochastic approximation for confirmatory factor analysis of categorical
 #' data. *British Journal of Mathematical and Statistical Psychology*, 78(1),
-#' 22--43. <https://doi.org/10.1111/bmsp.12347>
+#' 22--43. \doi{10.1111/bmsp.12347}
 #'
 #' @examples
 #' fit <- pmlcfa("eta =~ y1 + y2 + y3 + y4 + y5", LSAT, std.lv = TRUE)
