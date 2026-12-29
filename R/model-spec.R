@@ -108,7 +108,7 @@ lavaanpl_model <- function(
   }
   if (is.null(implied)) implied <- rep(NA, q)
   stopifnot(length(implied) == q)
-  # implied latents: one fixed loading on an ordinal delta item
+  # implied latents need one fixed loading on an ordinal delta item
   for (h in which(!is.na(implied))) {
     j <- implied[h]
     if (
@@ -204,7 +204,7 @@ lavaanpl_model <- function(
 # Multigroup factor model wrapper (`lavaanpl_groups`) with optional
 # linear equality constraints.
 # @param models List of `lavaanpl_model`, one per group.
-# @param constraints List `A`, `b`: A theta = b on the stacked parameters.
+# @param constraints List `A`, `b` for A theta = b on the stacked parameters.
 lavaanpl_groups <- function(models, constraints = NULL) {
   stopifnot(
     is.list(models),

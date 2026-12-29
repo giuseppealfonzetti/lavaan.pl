@@ -350,7 +350,7 @@ Rcpp::List cpp_saturated(const Eigen::Map<Eigen::VectorXd> ITEM_PARAMETERS, cons
   return out;
 }
 
-// Pairwise frequencies: weighted frequencies of bivariate response patterns
+// Weighted frequencies of bivariate response patterns
 // (pairs (k, l) with l < k, ordered by k, categories of k then l, by stratum).
 // [[Rcpp::export]]
 Eigen::VectorXd cpp_pairs_freq(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::VectorXd> CAT,

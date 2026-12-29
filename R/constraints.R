@@ -106,7 +106,7 @@ lincon <- function(model, nthr) {
       call = NULL
     )
   }
-  # Free parameters map to themselves; dependent ones come from the RREF rows.
+  # Free parameters map to themselves and dependent ones come from the RREF rows.
   free_idx <- setdiff(seq_len(d), piv)
   K <- matrix(0, d, length(free_idx))
   K[cbind(free_idx, seq_along(free_idx))] <- 1

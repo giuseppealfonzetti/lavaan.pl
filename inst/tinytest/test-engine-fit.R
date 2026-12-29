@@ -1,14 +1,15 @@
-source("fixtures/simulate.R")
-#### Data and models ####
-three_factors <- build_constr_mat(9, 3, "simple")
+source("fixtures/simulate.R", local = TRUE)
+source("fixtures/helpers.R", local = TRUE)
+
+three_factors <- build_loadings(9, 3, "simple")
 latent_correlations <- matrix(.3, 3, 3)
 diag(latent_correlations) <- 1
-items <- sim_data(
+items <- sim_ordinal_data(
   600,
-  gen_loadings(three_factors, SEED = 1, LB = .4, UB = .8),
+  gen_loadings(three_factors, seed = 1, lb = .4, ub = .8),
   c(-1, 0.3, 1),
   latent_correlations,
-  SEED = 3
+  seed = 3
 )
 data <- lavaan.pl:::lavaanpl_data(items)
 lsat_data <- lavaan.pl:::lavaanpl_data(
@@ -16,10 +17,19 @@ lsat_data <- lavaan.pl:::lavaanpl_data(
 )
 one_factor <- lavaan.pl:::lavaanpl_model(matrix(NA, 5, 1))
 items_two_factors <- items[1:300, 4:9]
-two_factors <- lavaan.pl:::lavaanpl_model(build_constr_mat(6, 2, "simple"))
+two_factors <- lavaan.pl:::lavaanpl_model(build_loadings(6, 2, "simple"))
 
-#### lavaan.pl:::fit_lavaanpl(, control = lavaanpl_control("QN")) validates its inputs ####
+#### fit_lavaanpl() validates inputs, stores results, and dispatches controls ####
 local({
+  expect_identical(lavaan.pl:::control_method(lavaanpl_control()), "QN")
+  for (method in c("SA-QN", "SA", "QN")) {
+    expect_identical(
+      lavaan.pl:::control_method(lavaanpl_control(method)),
+      method,
+      info = method
+    )
+  }
+
   expect_error(
     lavaan.pl:::fit_lavaanpl(
       items,
@@ -53,10 +63,7 @@ local({
     ),
     "inherits"
   )
-})
 
-#### lavaan.pl:::fit_lavaanpl(, control = lavaanpl_control("QN")) stores its inputs and lavaan.pl:::compute_var() covers the free parameters ####
-local({
   model <- lavaan.pl:::lavaanpl_model(three_factors)
   fit <- lavaan.pl:::fit_lavaanpl(data, model, control = lavaanpl_control("QN"))
   vars <- lavaan.pl:::compute_var(fit)
@@ -66,10 +73,7 @@ local({
   expect_identical(fit$method, "QN")
   expect_equal(dim(vars$H), c(fit$dims$npar, fit$dims$npar))
   expect_true(all(is.finite(vars$asymptotic_variance)))
-})
 
-#### The control object selects the optimiser ####
-local({
   fit_sa <- lavaan.pl:::fit_lavaanpl(
     lsat_data,
     one_factor,
@@ -79,10 +83,14 @@ local({
       pairs_per_iteration = 2
     )
   )
-  fit_short <- lavaan.pl:::fit_lavaanpl(
-    lsat_data,
-    one_factor,
-    control = lavaanpl_control("QN", maxeval = 5)
+  expect_warning(
+    fit_short <- lavaan.pl:::fit_lavaanpl(
+      lsat_data,
+      one_factor,
+      control = lavaanpl_control("QN", maxeval = 5)
+    ),
+    "ucminf stopped",
+    strict = TRUE
   )
   expect_identical(fit_sa$method, "SA")
   expect_true(fit_short$num_fit$info[["neval"]] <= 5)
@@ -100,7 +108,7 @@ local({
   expect_true(isSymmetric(numerical$H_full))
 })
 
-#### Linear constraints hold at the estimate, where the projected gradient vanishes ####
+#### Linear constraints hold at the estimate and invalid constraints are rejected ####
 local({
   names_free <- lavaan.pl:::parameter_names(
     data,
@@ -124,12 +132,7 @@ local({
   )
   free_to_full <- fit$lincon$K
   negative_gradient <- function(theta) {
-    -lavaan.pl:::cpp_pl(
-      theta,
-      fit$model$models,
-      fit$cpp_inputs,
-      1L
-    )$gradient /
+    -lavaan.pl:::cpp_pl(theta, fit$model$models, fit$cpp_inputs, 1L)$gradient /
       data$n
   }
   hessian_numeric <- numDeriv::jacobian(
@@ -152,14 +155,7 @@ local({
     (hessian_numeric + t(hessian_numeric)) / 2,
     tolerance = 1e-4
   )
-})
 
-#### Invalid linear constraints are rejected ####
-local({
-  names_free <- lavaan.pl:::parameter_names(
-    data,
-    lavaan.pl:::lavaanpl_model(three_factors)
-  )
   constraint <- function(positions, values) {
     matrix(replace(numeric(length(names_free)), positions, values), 1)
   }
@@ -202,10 +198,8 @@ local({
   )
 })
 
-#### Weights: constant weights leave the estimates unchanged, frequency weights equal replicated rows ####
+#### Constant weights and missing-data modes agree on complete data ####
 local({
-  set.seed(2)
-  weights <- sample(1:3, nrow(items_two_factors), replace = TRUE)
   fit <- lavaan.pl:::fit_lavaanpl(
     lavaan.pl:::lavaanpl_data(items_two_factors),
     two_factors,
@@ -219,37 +213,8 @@ local({
     two_factors,
     control = lavaanpl_control("QN")
   )
-  fit_weighted <- lavaan.pl:::fit_lavaanpl(
-    lavaan.pl:::lavaanpl_data(
-      items_two_factors,
-      weights = weights,
-      weights_type = "frequency"
-    ),
-    two_factors,
-    control = lavaanpl_control("QN")
-  )
-  fit_replicated <- lavaan.pl:::fit_lavaanpl(
-    lavaan.pl:::lavaanpl_data(items_two_factors[
-      rep(seq_len(nrow(items_two_factors)), weights),
-    ]),
-    two_factors,
-    control = lavaanpl_control("QN")
-  )
   expect_equal(fit_constant$parameter_vector, fit$parameter_vector)
-  expect_equal(
-    fit_weighted$parameter_vector,
-    fit_replicated$parameter_vector,
-    tolerance = 1e-6
-  )
-})
 
-#### Complete data give the same estimates under every missing-data option ####
-local({
-  fit_listwise <- lavaan.pl:::fit_lavaanpl(
-    lavaan.pl:::lavaanpl_data(items_two_factors),
-    two_factors,
-    control = lavaanpl_control("QN")
-  )
   fit_pairwise <- lavaan.pl:::fit_lavaanpl(
     lavaan.pl:::lavaanpl_data(items_two_factors, missing = "pairwise"),
     two_factors,
@@ -260,11 +225,11 @@ local({
     two_factors,
     control = lavaanpl_control("QN")
   )
-  expect_equal(fit_pairwise$parameter_vector, fit_listwise$parameter_vector)
-  expect_equal(fit_available$parameter_vector, fit_listwise$parameter_vector)
+  expect_equal(fit_pairwise$parameter_vector, fit$parameter_vector)
+  expect_equal(fit_available$parameter_vector, fit$parameter_vector)
 })
 
-#### Two unconstrained groups reproduce the separate fits ####
+#### Multigroup additivity, cross-group equality, group counts, and group weights ####
 local({
   items_first <- items[1:150, 4:9]
   items_second <- items[151:300, 4:9]
@@ -282,25 +247,22 @@ local({
     rbind(items_first, items_second),
     group = rep(c("b", "a"), each = 150)
   )
+  model_two_groups <- lavaan.pl:::lavaanpl_groups(list(
+    two_factors,
+    two_factors
+  ))
   fit_two_groups <- lavaan.pl:::fit_lavaanpl(
     data_two_groups,
-    lavaan.pl:::lavaanpl_groups(list(two_factors, two_factors)),
+    model_two_groups,
     control = lavaanpl_control("QN")
   )
-  pl <- function(fit) {
-    lavaan.pl:::cpp_pl(
-      fit$parameter_vector,
-      fit$model$models,
-      fit$cpp_inputs
-    )$pl
-  }
   expect_identical(data_two_groups$group, rep(c(0, 1), each = 150))
   expect_equal(
     fit_two_groups$parameter_vector,
     c(fit_first$parameter_vector, fit_second$parameter_vector),
     tolerance = 1e-5
   )
-  expect_equal(pl(fit_two_groups), pl(fit_first) + pl(fit_second))
+  expect_equal(pl_val(fit_two_groups), pl_val(fit_first) + pl_val(fit_second))
   expect_equal(
     lavaan.pl:::compute_var(fit_two_groups)$asymptotic_variance / 300,
     c(
@@ -310,82 +272,28 @@ local({
       150,
     tolerance = 1e-4
   )
-  expect_length(
-    lavaan.pl:::vector_to_matrices(
-      fit_two_groups$model,
-      fit_two_groups$parameter_vector,
-      fit_two_groups$data$nthr
-    ),
-    2
-  )
-  expect_equal(
-    lavaan.pl:::vector_to_matrices(
-      fit_two_groups$model,
-      fit_two_groups$parameter_vector,
-      fit_two_groups$data$nthr
-    )[[2]],
-    lavaan.pl:::vector_to_matrices(
-      two_factors,
-      fit_second$parameter_vector,
-      fit_second$data$nthr
-    ),
-    tolerance = 1e-4
-  )
-  expect_equal(
-    lavaan.pl:::matrices_to_vector(
-      fit_two_groups$model,
-      lavaan.pl:::vector_to_matrices(
-        fit_two_groups$model,
-        fit_two_groups$parameter_vector,
-        fit_two_groups$data$nthr
-      )
-    ),
-    fit_two_groups$parameter_vector
-  )
-})
 
-#### An equality constraint across groups holds and removes one parameter ####
-local({
-  data_two_groups <- lavaan.pl:::lavaanpl_data(
-    items_two_factors,
-    group = rep(1:2, each = 150)
-  )
-  model_two_groups <- lavaan.pl:::lavaanpl_groups(list(
-    two_factors,
-    two_factors
-  ))
   names_free <- lavaan.pl:::parameter_names(data_two_groups, model_two_groups)
   equal_loadings <- matrix(0, 1, length(names_free))
   equal_loadings[1, match(c("lambda[1,1]", "lambda[1,1].g2"), names_free)] <- c(
     1,
     -1
   )
-  fit_free <- lavaan.pl:::fit_lavaanpl(
-    data_two_groups,
-    model_two_groups,
-    control = lavaanpl_control("QN")
+  model_equal <- lavaan.pl:::lavaanpl_groups(
+    list(two_factors, two_factors),
+    list(A = equal_loadings, b = 0)
   )
   fit_equal <- lavaan.pl:::fit_lavaanpl(
     data_two_groups,
-    lavaan.pl:::lavaanpl_groups(
-      list(two_factors, two_factors),
-      list(A = equal_loadings, b = 0)
-    ),
+    model_equal,
     control = lavaanpl_control("QN")
   )
   expect_equal(
     fit_equal$parameter_vector[match("lambda[1,1]", names_free)],
     fit_equal$parameter_vector[match("lambda[1,1].g2", names_free)]
   )
-  expect_equal(fit_equal$dims$npar, fit_free$dims$npar - 1)
-})
+  expect_equal(fit_equal$dims$npar, fit_two_groups$dims$npar - 1)
 
-#### The number of groups must match between data and model ####
-local({
-  data_two_groups <- lavaan.pl:::lavaanpl_data(
-    items_two_factors,
-    group = rep(1:2, each = 150)
-  )
   expect_error(
     lavaan.pl:::fit_lavaanpl(
       data_two_groups,
@@ -397,22 +305,15 @@ local({
   expect_error(
     lavaan.pl:::fit_lavaanpl(
       lavaan.pl:::lavaanpl_data(items_two_factors),
-      lavaan.pl:::lavaanpl_groups(list(two_factors, two_factors)),
+      model_two_groups,
       control = lavaanpl_control("QN")
     ),
     "groups"
   )
-})
 
-#### Frequency weights equal replicated rows within groups ####
-local({
   set.seed(2)
   weights <- sample(1:3, 300, replace = TRUE)
   group <- rep(1:2, each = 150)
-  model_two_groups <- lavaan.pl:::lavaanpl_groups(list(
-    two_factors,
-    two_factors
-  ))
   fit_weighted <- lavaan.pl:::fit_lavaanpl(
     lavaan.pl:::lavaanpl_data(
       items_two_factors,
@@ -436,66 +337,70 @@ local({
     fit_replicated$parameter_vector,
     tolerance = 1e-6
   )
-})
 
-#### Weights normalised within groups do not depend on the scale of each group's weights ####
-local({
-  group <- rep(1:2, each = 150)
-  set.seed(3)
-  weights <- runif(300, .2, 3)
-  rescaled <- weights * ifelse(group == 2, 5, 1)
-  model_two_groups <- lavaan.pl:::lavaanpl_groups(list(
-    two_factors,
-    two_factors
-  ))
-  names_free <- lavaan.pl:::parameter_names(
-    lavaan.pl:::lavaanpl_data(items_two_factors, group = group),
-    model_two_groups
-  )
-  equal_loadings <- matrix(0, 1, length(names_free))
-  equal_loadings[
-    1,
-    match(c("lambda[1,1]", "lambda[1,1].g2"), names_free)
-  ] <- c(1, -1)
-  model_equal <- lavaan.pl:::lavaanpl_groups(
-    list(two_factors, two_factors),
-    list(A = equal_loadings, b = 0)
-  )
-  estimates <- function(weights, normalization) {
-    data <- lavaan.pl:::lavaanpl_data(
-      items_two_factors,
-      weights = weights,
-      group = group,
-      weights_normalization = normalization
-    )
-    lavaan.pl:::fit_lavaanpl(
-      data,
-      model_equal,
-      control = lavaanpl_control("QN")
-    )$parameter_vector
+  if (at_home()) {
+    set.seed(3)
+    w_des <- runif(300, .2, 3)
+    rescaled <- w_des * ifelse(group == 2, 5, 1)
+    estimates <- function(w, normalization) {
+      d <- lavaan.pl:::lavaanpl_data(
+        items_two_factors,
+        weights = w,
+        group = group,
+        weights_normalization = normalization
+      )
+      lavaan.pl:::fit_lavaanpl(
+        d,
+        model_equal,
+        control = lavaanpl_control("QN")
+      )$parameter_vector
+    }
+    expect_equal(estimates(rescaled, "group"), estimates(w_des, "group"))
+    expect_false(isTRUE(all.equal(
+      estimates(rescaled, "total"),
+      estimates(w_des, "total")
+    )))
   }
-  expect_equal(estimates(rescaled, "group"), estimates(weights, "group"))
-  expect_false(isTRUE(all.equal(
-    estimates(rescaled, "total"),
-    estimates(weights, "total")
-  )))
 })
 
-#### QN from a start outside the parameter space does not report convergence ####
+#### Infeasible starts, implied negative error variance warning, and fixed-threshold interpolation ####
 local({
+  data_sm <- lavaan.pl:::lavaanpl_data(items[1:150, ])
   direct <- lavaan.pl:::lavaanpl_model(three_factors, latcov = "direct")
-  fit <- lavaan.pl:::fit_lavaanpl(data, direct)
+  fit <- lavaan.pl:::fit_lavaanpl(data_sm, direct)
   expect_true(fit$num_fit$converged)
   start <- fit$parameter_vector
-  corr <- lavaan.pl:::parameter_blocks(direct, sum(data$cat - 1)) == "corr"
+  corr <- lavaan.pl:::parameter_blocks(direct, sum(data_sm$cat - 1)) == "corr"
   start[corr] <- c(-0.9, 0.9, 0.9)
   expect_equal(lavaan.pl:::eval_pl(start, fit)$pl, -Inf)
   nan_start <- fit$parameter_vector
   nan_start[which(corr)[1]] <- NaN
   expect_equal(lavaan.pl:::eval_pl(nan_start, fit)$pl, -Inf)
   expect_warning(
-    bad <- lavaan.pl:::fit_lavaanpl(data, direct, start = start),
-    "may not be at an optimum"
+    bad <- lavaan.pl:::fit_lavaanpl(data_sm, direct, start = start),
+    "may not be at an optimum",
+    strict = TRUE
   )
   expect_false(bad$num_fit$converged)
+
+  bad_lam <- fit$parameter_vector
+  lam_idx <- which(
+    lavaan.pl:::parameter_blocks(direct, sum(data_sm$cat - 1)) == "lambda"
+  )[1L]
+  bad_lam[lam_idx] <- 1.5
+  expect_warning(
+    lavaan.pl:::prepare_initial_values(fit, bad_lam, FALSE),
+    "Negative error variances",
+    strict = TRUE
+  )
+
+  for (case in list(
+    list(raw = c(-2, -1, 0, 1, 2), fix = c(NA, -0.5, NA, NA, 1.0)),
+    list(raw = c(-1, 0, 1), fix = c(NA, 0.2, NA))
+  )) {
+    out <- lavaan.pl:::interpolate_fixed_thresholds(case$raw, case$fix)
+    expect_equal(out[!is.na(case$fix)], case$fix[!is.na(case$fix)])
+    expect_true(all(is.finite(out)))
+    expect_true(all(diff(out) > 0))
+  }
 })

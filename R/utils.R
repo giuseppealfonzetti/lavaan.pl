@@ -1,6 +1,6 @@
 # Shared low-level utilities used across lavaan.pl.
 
-# Null-coalescing operator (R 4.1 compatibility shim; base R added %||% in 4.4).
+# Null-coalescing operator for R 4.1 compatibility (added to base R in 4.4).
 # @param x Value, used unless NULL.
 # @param y Fallback.
 `%||%` <- function(x, y) {

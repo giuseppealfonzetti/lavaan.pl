@@ -220,7 +220,7 @@ extract_lavaan_constraints <- function(jac, rhs, lav_idx, eng_type) {
         "Constraints mixing variances or scales with other parameters are not currently supported."
       )
     }
-    # linear rows as is; variances and scales as log fixed values or ratios
+    # keep linear rows as is and transform variances and scales to log values or ratios
     if (!any(logt)) {
       A[r, pos[nz]] <- jac[r, nz]
       b[r] <- rhs[r]

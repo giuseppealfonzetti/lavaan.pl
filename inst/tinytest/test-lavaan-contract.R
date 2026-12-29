@@ -1,13 +1,12 @@
-# The parts of lavaan that lavaan.pl relies on: the exported functions it calls,
-# the slots it reads or writes, and the list fields inside them. A failure
-# here names the part that a new lavaan version changed. These checks run off
-# CRAN only (and in CI against lavaan's development version).
+# Exported lavaan functions, S4 slots, and list fields used by lavaan.pl.
+# A failure names the part changed by a new lavaan version. Runs off CRAN
+# and against lavaan development builds.
 if (!at_home()) {
   exit_file("lavaan contract checks skipped on CRAN")
 }
 
 # Slots that R/ reads or writes, by lavaan class. Update these lists when R/
-# uses a new slot: the last check scans R/*.R against them.
+# uses a new slot. The last check scans the package namespace against them.
 contract_slots <- list(
   lavaan = c(
     "Data",
@@ -39,7 +38,6 @@ contract_slots <- list(
     "cin.JAC",
     "conditional.x",
     "m.free.idx",
-    "ngroups",
     "nmat",
     "nx.free",
     "ov.y.dummy.lv.idx",
@@ -66,8 +64,8 @@ contract_slots <- list(
   ),
   lavSampleStats = c(
     "cov",
-    "ngroups",
-    "nobs",
+    "res.cov",
+    "res.th",
     "th"
   ),
   Fit = c(
@@ -91,7 +89,6 @@ contract_slots <- list(
 contract_fields <- list(
   Options = c(
     ".clustered",
-    "baseline",
     "bootstrap",
     "check.post",
     "conditional.x",
@@ -154,9 +151,9 @@ contract_functions <- c(
   "growth",
   "inspect",
   "lavInspect",
-  "lavMatrixRepresentation",
   "lavNames",
   "lavOptions",
+  "lavParseModelString",
   "lavScores",
   "lavTech",
   "lavTestLRT",
@@ -165,7 +162,6 @@ contract_functions <- c(
   "lav_model_set_parameters",
   "lav_model_vcov_se",
   "lavaan",
-  "lavaanify",
   "nobs",
   "parTable",
   "parameterEstimates",
@@ -203,10 +199,6 @@ local({
   )
   expect_true("names" %in% names(fit_lav@pta))
   expect_true("total" %in% names(fit_lav@timing))
-  expect_true(all(
-    c("se", "test", "information", "parameterization") %in%
-      names(fit_lav@Options)
-  ))
 
   x <- lavaan::lav_model_get_parameters(fit_lav@Model)
   expect_equal(length(x), fit_lav@Model@nx.free)
@@ -216,8 +208,6 @@ local({
   expect_true(all(c("cov", "th") %in% names(imp)))
   expect_equal(dim(imp$cov[[1L]]), c(5L, 5L))
   expect_equal(lavaan::lav_model_get_parameters(m, m@GLIST), x)
-  rep <- lavaan::lavMatrixRepresentation(lavaan::parTable(fit_lav))
-  expect_true(all(c("mat", "row", "col", "block") %in% names(rep)))
 })
 
 #### A fitted lavaan PML object has every list field lavaan.pl uses ####
@@ -247,60 +237,121 @@ local({
   }
 })
 
-#### The lists above cover every slot and list field used in R/, per class ####
+#### The lists above cover every slot, list field, and lavaan call in the package ####
 local({
-  src_candidates <- c(
-    file.path("..", "..", "R"),
-    file.path(".", "R")
+  ns <- asNamespace("lavaan.pl")
+  slot_class <- c(
+    Model = "lavModel",
+    Data = "lavData",
+    SampleStats = "lavSampleStats",
+    Fit = "Fit"
   )
-  src <- src_candidates[dir.exists(src_candidates)][1L]
-  if (!is.na(src)) {
-    files <- list.files(src, "[.]R$", full.names = TRUE)
-    code <- unlist(lapply(files, function(f) sub("#.*$", "", readLines(f))))
-    name <- "[A-Za-z_.][A-Za-z0-9_.]*"
-    chains <- unlist(regmatches(
-      code,
-      gregexpr(paste0("(", name, "|[)])(@", name, ")+"), code)
-    ))
-    first_class <- c(d = "lavData", ")" = "lavModel")
-    slot_class <- c(
-      Model = "lavModel",
-      Data = "lavData",
-      SampleStats = "lavSampleStats",
-      Fit = "Fit"
-    )
-    used <- character()
-    for (chain in chains) {
-      parts <- strsplit(chain, "@", fixed = TRUE)[[1L]]
-      cls <- if (parts[1L] %in% names(first_class)) {
-        first_class[[parts[1L]]]
-      } else {
-        "lavaan"
-      }
-      for (slot in parts[-1L]) {
-        used <- c(used, paste0(cls, "@", slot))
-        cls <- if (slot %in% names(slot_class)) slot_class[[slot]] else "?"
+  collect_fns <- function(env) {
+    out <- list()
+    for (nm in ls(env, all.names = TRUE)) {
+      obj <- get(nm, envir = env, inherits = FALSE)
+      if (is.function(obj)) {
+        out[[length(out) + 1L]] <- obj
+      } else if (is.environment(obj) && startsWith(nm, ".__T__")) {
+        out <- c(out, collect_fns(obj))
       }
     }
-    known <- unlist(lapply(names(contract_slots), function(cls) {
-      paste0(cls, "@", contract_slots[[cls]])
-    }))
-    expect_identical(setdiff(unique(used), known), character(0))
-
-    fields <- function(slot) {
-      hits <- regmatches(
-        code,
-        gregexpr(paste0("@", slot, "[$]", name), code)
-      )
-      unique(sub(paste0("^@", slot, "[$]"), "", unlist(hits)))
-    }
-    expect_identical(
-      setdiff(fields("Options"), contract_fields$Options),
-      character(0)
-    )
-    expect_identical(
-      setdiff(fields("optim"), contract_fields$optim),
-      character(0)
-    )
+    out
   }
+  is_set_params <- function(e) {
+    is.call(e) &&
+      (identical(e[[1L]], as.symbol("lav_model_set_parameters")) ||
+        (is.call(e[[1L]]) &&
+          identical(e[[1L]][[1L]], as.symbol("::")) &&
+          identical(e[[1L]][[3L]], as.symbol("lav_model_set_parameters"))))
+  }
+
+  used_slots <- character()
+  used_options <- character()
+  used_optim <- character()
+  used_fns <- character()
+
+  for (fn in collect_fns(ns)) {
+    aliases <- character()
+    walk <- function(e) {
+      if (!is.call(e)) {
+        return()
+      }
+      op <- e[[1L]]
+      if (
+        is.symbol(op) &&
+          as.character(op) %in% c("<-", "=") &&
+          is.symbol(e[[2L]])
+      ) {
+        rhs <- e[[3L]]
+        if (is.call(rhs) && identical(rhs[[1L]], as.symbol("@"))) {
+          s <- as.character(rhs[[3L]])
+          if (s %in% names(slot_class)) {
+            aliases[[as.character(e[[2L]])]] <<- slot_class[[s]]
+          }
+        } else if (is_set_params(rhs)) {
+          aliases[[as.character(e[[2L]])]] <<- "lavModel"
+        }
+      }
+      if (
+        identical(op, as.symbol("::")) &&
+          identical(e[[2L]], as.symbol("lavaan"))
+      ) {
+        used_fns <<- c(used_fns, as.character(e[[3L]]))
+      }
+      if (
+        identical(op, as.symbol("$")) &&
+          is.call(e[[2L]]) &&
+          identical(e[[2L]][[1L]], as.symbol("@"))
+      ) {
+        s <- as.character(e[[2L]][[3L]])
+        if (identical(s, "Options")) {
+          used_options <<- c(used_options, as.character(e[[3L]]))
+        } else if (identical(s, "optim")) {
+          used_optim <<- c(used_optim, as.character(e[[3L]]))
+        }
+      }
+      if (identical(op, as.symbol("@"))) {
+        lhs <- e[[2L]]
+        while (is.call(lhs) && identical(lhs[[1L]], as.symbol("("))) {
+          lhs <- lhs[[2L]]
+        }
+        cls <- if (is.call(lhs) && identical(lhs[[1L]], as.symbol("@"))) {
+          parent <- as.character(lhs[[3L]])
+          if (parent %in% names(slot_class)) slot_class[[parent]] else "?"
+        } else if (is_set_params(lhs)) {
+          "lavModel"
+        } else if (is.symbol(lhs) && as.character(lhs) %in% names(aliases)) {
+          aliases[[as.character(lhs)]]
+        } else {
+          "lavaan"
+        }
+        used_slots <<- c(used_slots, paste0(cls, "@", as.character(e[[3L]])))
+      }
+      for (i in seq_along(e)[-1L]) {
+        if (is.call(e[[i]])) {
+          walk(e[[i]])
+        }
+      }
+    }
+    walk(body(fn))
+  }
+
+  known <- unlist(lapply(names(contract_slots), function(cls) {
+    paste0(cls, "@", contract_slots[[cls]])
+  }))
+  expect_true(length(used_slots) > 0L)
+  expect_identical(setdiff(unique(used_slots), known), character(0))
+  expect_identical(
+    setdiff(unique(used_options), contract_fields$Options),
+    character(0)
+  )
+  expect_identical(
+    setdiff(unique(used_optim), contract_fields$optim),
+    character(0)
+  )
+  expect_identical(
+    setdiff(unique(used_fns), contract_functions),
+    character(0)
+  )
 })

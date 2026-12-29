@@ -6,7 +6,7 @@ has_sample_stats <- function(object) {
   any(vapply(stats, Negate(is.null), logical(1)))
 }
 
-# fitMeasures() method: lavaan's measures plus pairwise logl, efp, PL-AIC/BIC.
+# Compute lavaan fit measures plus pairwise logl, efp, PL-AIC, and PL-BIC.
 # @param object A fitted lavaan.pl object.
 # @param fit.measures Measures to return, or "all" / "default".
 # @param ... Passed to lavaan::fitMeasures().
@@ -93,7 +93,7 @@ compute_lavaanpl_fit_measures <- function(
     lavaan::fitMeasures(as(object, "lavaan"), fit.measures = lav_requested, ...)
   }
 
-  # all/default: lavaan's set with the pairwise measures appended
+  # append pairwise measures to lavaan's full set
   if (everything) {
     out <- lav_out
     for (nm in names(pl_extras)) out[[nm]] <- pl_extras[[nm]]

@@ -1,5 +1,5 @@
-# Fit factor models for ordinal and numeric data by pairwise likelihood;
-# returns an internal `lavaanpl_internal` fit list.
+# Fit factor models for ordinal and numeric data by pairwise likelihood
+# and return an internal `lavaanpl_internal` fit list.
 # @param data `lavaanpl_data` object.
 # @param model `lavaanpl_model` or `lavaanpl_groups` model.
 # @param control Control object from `lavaanpl_control()`.

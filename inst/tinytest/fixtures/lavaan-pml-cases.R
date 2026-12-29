@@ -1,11 +1,14 @@
 #### Fitting functions ####
 lavaan_pl_fitters <- list(
-  cfa = function(...)
-    lavaan.pl::pmlcfa(..., ordered = FALSE, control = lavaanpl_control("QN")),
-  sem = function(...)
-    lavaan.pl::pmlsem(..., ordered = FALSE, control = lavaanpl_control("QN")),
-  growth = function(...)
+  cfa = function(...) {
+    lavaan.pl::pmlcfa(..., ordered = FALSE, control = lavaanpl_control("QN"))
+  },
+  sem = function(...) {
+    lavaan.pl::pmlsem(..., ordered = FALSE, control = lavaanpl_control("QN"))
+  },
+  growth = function(...) {
     lavaan.pl::pmlgrowth(..., ordered = FALSE, control = lavaanpl_control("QN"))
+  }
 )
 lavaan_pml_fitters <- list(
   cfa = function(...) lavaan::cfa(..., estimator = "PML"),
@@ -14,15 +17,6 @@ lavaan_pml_fitters <- list(
 )
 
 #### Data ####
-bfi_sample <- function(items, size) {
-  data <- as.data.frame(bfi)
-  for (item in items) {
-    data[[item]] <- ordered(data[[item]])
-  }
-  set.seed(1)
-  data[complete.cases(data[, items]), ][sample(2000, size), ]
-}
-
 eight_items <- c("A1", "A2", "A3", "A4", "C1", "C2", "C3", "C4")
 twelve_items <- c(eight_items, "E1", "E2", "E3", "E4")
 
@@ -36,27 +30,17 @@ for (item in c("A2", "A3", "C2", "C3")) {
 bfi_600 <- bfi_sample(eight_items, 600)
 bfi_800 <- bfi_sample(twelve_items, 800)
 
-simulated_loadings <- build_constr_mat(12, 2, "simple")
+simulated_loadings <- build_loadings(12, 2, "simple")
 simulated_loadings[is.na(simulated_loadings)] <- c(
-  .4,
-  .5,
-  .6,
-  .7,
-  .8,
-  .9,
-  .4,
-  .5,
-  .6,
-  .7,
-  .8,
-  .9
+  .4, .5, .6, .7, .8, .9,
+  .4, .5, .6, .7, .8, .9
 )
-simulated_complete <- sim_data(
+simulated_complete <- sim_ordinal_data(
   1000,
   simulated_loadings,
   c(-1.5, .5, 1.5),
   matrix(c(1, .6, .6, 1), 2),
-  SEED = 4
+  seed = 4
 )
 simulated_missing <- simulated_listwise <- simulated_complete
 set.seed(5)
@@ -242,37 +226,32 @@ group_equal <- list(
 )
 
 #### Cases ####
-grid_case <- function(case) {
-  parameterization <- if (is.null(case$parameterization)) {
-    "delta"
-  } else {
-    case$parameterization
-  }
-  function(fit) {
-    fit$cfa(
-      case$model,
-      case$data,
-      std.lv = case$std.lv,
-      parameterization = parameterization
-    )
-  }
+pml_case <- function(fn, ...) {
+  args <- list(...)
+  function(fit) do.call(fit[[fn]], args)
 }
 
-grid_test_case <- function(case) {
-  parameterization <- if (is.null(case$parameterization)) {
-    "delta"
-  } else {
-    case$parameterization
-  }
-  function(fit) {
-    fit$cfa(
-      case$model,
-      case$data,
-      std.lv = case$std.lv,
-      parameterization = parameterization,
-      test = "mean.var.adjusted"
-    )
-  }
+grid_case <- function(case) {
+  pml_case(
+    "cfa",
+    case$model,
+    case$data,
+    std.lv = case$std.lv,
+    parameterization = if (is.null(case$parameterization)) {
+      "delta"
+    } else {
+      case$parameterization
+    }
+  )
+}
+
+covariate_case <- function(
+  regressions,
+  ...,
+  data = mimic_data,
+  test = "mean.var.adjusted"
+) {
+  pml_case("sem", paste(mimic_items, regressions, sep = "\n"), data, test = test, ...)
 }
 
 multigroup_extra_case <- function(
@@ -283,513 +262,414 @@ multigroup_extra_case <- function(
   parameterization = "delta",
   test = "mean.var.adjusted"
 ) {
-  function(fit) {
-    fit$sem(
-      model,
-      bfi_groups,
-      group = "gender",
-      group.equal = group_equal,
-      std.lv = std.lv,
-      parameterization = parameterization,
-      test = test,
-      ...
-    )
-  }
+  pml_case(
+    "sem",
+    model,
+    bfi_groups,
+    group = "gender",
+    group.equal = group_equal,
+    std.lv = std.lv,
+    parameterization = parameterization,
+    test = test,
+    ...
+  )
 }
 
 multigroup_cases <- function(parameterization) {
   setNames(
     lapply(group_equal, function(equal) {
-      function(fit) {
-        fit$cfa(
-          "A =~ A1 + A2 + A3\nC =~ C1 + C2 + C3",
-          bfi[1:1000, ],
-          group = "gender",
-          group.equal = equal,
-          std.lv = parameterization == "delta",
-          parameterization = parameterization,
-          test = "mean.var.adjusted"
-        )
-      }
+      pml_case(
+        "cfa",
+        "A =~ A1 + A2 + A3\nC =~ C1 + C2 + C3",
+        bfi[1:1000, ],
+        group = "gender",
+        group.equal = equal,
+        std.lv = parameterization == "delta",
+        parameterization = parameterization,
+        test = "mean.var.adjusted"
+      )
     }),
     paste0("multigroup/", parameterization, "/", names(group_equal))
   )
 }
 
-covariate_case <- function(regressions, ..., data = mimic_data) {
-  function(fit) {
-    fit$sem(
-      paste(mimic_items, regressions, sep = "\n"),
-      data,
-      test = "mean.var.adjusted",
-      ...
-    )
-  }
-}
-
 lavaan_pml_cases <- c(
   setNames(lapply(grid, grid_case), paste0("grid/", names(grid))),
   list(
-    "mixed/std.lv" = function(fit) {
-      fit$cfa(
-        mimic_items,
-        mixed_data,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/marker" = function(fit) {
-      fit$cfa(mimic_items, mixed_data, test = "mean.var.adjusted")
-    },
-    "mixed/ordinal marker" = function(fit) {
-      fit$cfa(
-        "f =~ y3 + y1 + y2 + y4 + y5 + y6",
-        mixed_data,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/theta" = function(fit) {
-      fit$cfa(
-        mimic_items,
-        mixed_data,
-        std.lv = TRUE,
-        parameterization = "theta",
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/residual covariance" = function(fit) {
-      fit$cfa(
-        paste(mimic_items, "y1 ~~ y3", sep = "\n"),
-        mixed_data,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/two factors" = function(fit) {
-      fit$cfa(
-        "f1 =~ y1 + y3 + y4\nf2 =~ y2 + y5 + y6",
-        mixed_data,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/pairwise" = function(fit) {
-      fit$cfa(
-        mimic_items,
-        mixed_missing,
-        std.lv = TRUE,
-        missing = "pairwise",
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/two groups" = function(fit) {
-      fit$cfa(
-        mimic_items,
-        mixed_data,
-        std.lv = TRUE,
-        group = "g",
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/equal loadings" = function(fit) {
-      fit$cfa(
-        "f =~ y1 + y2 + a*y3 + a*y4 + y5 + y6",
-        mixed_data,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/mostly numeric" = function(fit) {
-      fit$cfa(
-        mimic_items,
-        mixed_numeric,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mixed/all numeric" = function(fit) {
-      fit$cfa(
-        "f =~ t1 + t2 + t3 + t4",
-        lavaan::Demo.growth,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
+    "mixed/std.lv" = pml_case(
+      "cfa", mimic_items, mixed_data, std.lv = TRUE, test = "mean.var.adjusted"
+    ),
+    "mixed/marker" = pml_case(
+      "cfa", mimic_items, mixed_data, test = "mean.var.adjusted"
+    ),
+    "mixed/ordinal marker" = pml_case(
+      "cfa",
+      "f =~ y3 + y1 + y2 + y4 + y5 + y6",
+      mixed_data,
+      test = "mean.var.adjusted"
+    ),
+    "mixed/theta" = pml_case(
+      "cfa",
+      mimic_items,
+      mixed_data,
+      std.lv = TRUE,
+      parameterization = "theta",
+      test = "mean.var.adjusted"
+    ),
+    "mixed/residual covariance" = pml_case(
+      "cfa",
+      paste(mimic_items, "y1 ~~ y3", sep = "\n"),
+      mixed_data,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "mixed/two factors" = pml_case(
+      "cfa",
+      "f1 =~ y1 + y3 + y4\nf2 =~ y2 + y5 + y6",
+      mixed_data,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "mixed/pairwise" = pml_case(
+      "cfa",
+      mimic_items,
+      mixed_missing,
+      std.lv = TRUE,
+      missing = "pairwise",
+      test = "mean.var.adjusted"
+    ),
+    "mixed/two groups" = pml_case(
+      "cfa",
+      mimic_items,
+      mixed_data,
+      std.lv = TRUE,
+      group = "g",
+      test = "mean.var.adjusted"
+    ),
+    "mixed/equal loadings" = pml_case(
+      "cfa",
+      "f =~ y1 + y2 + a*y3 + a*y4 + y5 + y6",
+      mixed_data,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "mixed/mostly numeric" = pml_case(
+      "cfa", mimic_items, mixed_numeric, std.lv = TRUE, test = "mean.var.adjusted"
+    ),
+    "mixed/all numeric" = pml_case(
+      "cfa",
+      "f =~ t1 + t2 + t3 + t4",
+      lavaan::Demo.growth,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
     "covariates/binary, marker" = covariate_case("f ~ x1 + x2"),
     "covariates/binary, std.lv" = covariate_case("f ~ x1 + x2", std.lv = TRUE),
     "covariates/continuous" = covariate_case("f ~ x1 + z1"),
     "covariates/many strata" = covariate_case("f ~ x1 + z2"),
     "covariates/direct effect" = covariate_case("f ~ x1 + x2\ny1 ~ x2"),
     "covariates/direct effect only" = covariate_case("y1 ~ x2 + z1"),
-    "covariates/theta" = covariate_case(
-      "f ~ x1 + x2",
-      parameterization = "theta"
-    ),
+    "covariates/theta" = covariate_case("f ~ x1 + x2", parameterization = "theta"),
     "covariates/equal effects" = covariate_case("f ~ b*x1 + b*x2"),
     "covariates/two groups" = covariate_case(
-      "f ~ x1 + x2",
-      group = "g",
-      std.lv = TRUE
+      "f ~ x1 + x2", group = "g", std.lv = TRUE
     ),
     "covariates/group equal" = covariate_case(
-      "f ~ x1 + x2",
-      group = "g",
-      group.equal = c("loadings", "thresholds")
+      "f ~ x1 + x2", group = "g", group.equal = c("loadings", "thresholds")
     ),
     "covariates/pairwise" = covariate_case(
-      "f ~ x1 + x2",
-      missing = "pairwise",
-      data = mimic_missing
+      "f ~ x1 + x2", missing = "pairwise", data = mimic_missing
     ),
-    "growth/linear" = function(fit) {
-      fit$growth(growth_model, growth_data, test = "mean.var.adjusted")
-    },
-    "growth/covariates" = function(fit) {
-      fit$growth(
-        paste(growth_model, "i + s ~ x1 + x2", sep = "\n"),
-        growth_data,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mediation/simple" = function(fit) {
-      fit$sem(
-        "y1 ~ a*x1\ny2 ~ b*y1 + c*x1\nab := a*b",
-        mimic_data,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mediation/serial" = function(fit) {
-      fit$sem(serial_mediation, mimic_data, test = "mean.var.adjusted")
-    },
-    "mediation/serial, theta" = function(fit) {
-      fit$sem(
-        serial_mediation,
-        mimic_data,
-        parameterization = "theta",
-        test = "mean.var.adjusted"
-      )
-    },
-    "mediation/equal paths" = function(fit) {
-      fit$sem(
-        "y1 ~ x1\ny2 ~ b*y1\ny3 ~ b*y2 + x1",
-        mimic_data,
-        test = "mean.var.adjusted"
-      )
-    },
-    "mediation/latent" = function(fit) {
-      fit$sem(
-        "f =~ y4 + y5 + y6\ny1 ~ x1\nf ~ y1\ny2 ~ f + y1",
-        mimic_data,
-        test = "mean.var.adjusted"
-      )
-    },
-    "covariates/clusters" = function(fit) {
-      fit$sem(
-        paste(mimic_items, "f ~ x1 + x2", sep = "\n"),
-        mimic_data,
-        test = "none",
-        cluster = "cl"
-      )
-    }
-  ),
-  setNames(
-    lapply(grid[grid_with_tests], grid_test_case),
-    paste0("tests/", grid_with_tests)
-  ),
-  list(
-    "nested/correlated" = function(fit) {
-      fit$cfa(
-        two_factors_five_items,
-        bfi,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "nested/orthogonal" = function(fit) {
-      fit$cfa(
-        two_factors_five_items,
-        bfi,
-        std.lv = TRUE,
-        orthogonal = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "nested/equal loadings" = function(fit) {
-      fit$cfa(
-        "A =~ A1 + a*A2 + a*A3 + A4 + A5\nC =~ C1 + b*C2 + b*C3 + C4 + C5",
-        bfi,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "missing/listwise" = function(fit) {
-      fit$cfa(
-        simulated_model,
-        simulated_listwise,
-        std.lv = TRUE,
-        missing = "listwise",
-        test = "mean.var.adjusted"
-      )
-    },
-    "missing/pairwise" = function(fit) {
-      fit$cfa(
-        simulated_model,
-        simulated_missing,
-        std.lv = TRUE,
-        missing = "pairwise",
-        test = "mean.var.adjusted"
-      )
-    },
-    "missing/available.cases" = function(fit) {
-      fit$cfa(
-        simulated_model,
-        simulated_missing,
-        std.lv = TRUE,
-        missing = "available.cases",
-        test = "mean.var.adjusted"
-      )
-    },
-    "missing/pairwise, orthogonal" = function(fit) {
-      fit$cfa(
-        simulated_model,
-        simulated_missing,
-        std.lv = TRUE,
-        orthogonal = TRUE,
-        missing = "pairwise",
-        test = "mean.var.adjusted"
-      )
-    },
-    "missing/available.cases, orthogonal" = function(fit) {
-      fit$cfa(
-        simulated_model,
-        simulated_missing,
-        std.lv = TRUE,
-        orthogonal = TRUE,
-        missing = "available.cases",
-        test = "mean.var.adjusted"
-      )
-    },
-    "weights/design" = function(fit) {
-      fit$cfa(
-        two_factors_four_items,
-        bfi_weights,
-        std.lv = TRUE,
-        test = "mean.var.adjusted",
-        sampling.weights = "w"
-      )
-    },
-    "weights/frequency" = function(fit) {
-      fit$cfa(
-        two_factors_four_items,
-        bfi_weights,
-        std.lv = TRUE,
-        test = "mean.var.adjusted",
-        sampling.weights = "w",
-        sampling.weights.type = "frequency"
-      )
-    },
-    "weights/missing" = function(fit) {
-      fit$cfa(
-        two_factors_four_items,
-        bfi_weights_missing,
-        std.lv = TRUE,
-        test = "mean.var.adjusted",
-        sampling.weights = "w",
-        missing = "pairwise"
-      )
-    },
-    "clusters/clusters" = function(fit) {
-      fit$cfa(
-        two_factors_four_items,
-        bfi_weights,
-        std.lv = TRUE,
-        test = "none",
-        cluster = "cl"
-      )
-    },
-    "clusters/weights and clusters" = function(fit) {
-      fit$cfa(
-        two_factors_four_items,
-        bfi_weights,
-        std.lv = TRUE,
-        test = "none",
-        sampling.weights = "w",
-        cluster = "cl"
-      )
-    },
-    "constraints/linear" = function(fit) {
-      fit$cfa(
-        "A =~ A1 + a*A2 + b*A3 + A4\nC =~ C1 + C2 + C3 + C4\na == 0.5*b + 0.1",
-        bfi_600,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "constraints/fixed threshold" = function(fit) {
-      fit$cfa(
-        paste(two_factors_four_items, "\nA1 | -0.4*t1"),
-        bfi_600,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "constraints/equal variances" = function(fit) {
-      fit$cfa(
-        paste(two_factors_four_items, "\nA ~~ v*A\nC ~~ v*C"),
-        bfi_600,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "constraints/variance ratio" = function(fit) {
-      fit$cfa(
-        paste(two_factors_four_items, "\nA ~~ v1*A\nC ~~ v2*C\nv1 == 2*v2"),
-        bfi_600,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "latent covariances/free" = function(fit) {
-      fit$cfa(
+    "covariates/clusters" = covariate_case(
+      "f ~ x1 + x2", test = "none", cluster = "cl"
+    ),
+    "growth/linear" = pml_case(
+      "growth", growth_model, growth_data, test = "mean.var.adjusted"
+    ),
+    "growth/covariates" = pml_case(
+      "growth",
+      paste(growth_model, "i + s ~ x1 + x2", sep = "\n"),
+      growth_data,
+      test = "mean.var.adjusted"
+    ),
+    "mediation/simple" = pml_case(
+      "sem",
+      "y1 ~ a*x1\ny2 ~ b*y1 + c*x1\nab := a*b",
+      mimic_data,
+      test = "mean.var.adjusted"
+    ),
+    "mediation/serial" = pml_case(
+      "sem", serial_mediation, mimic_data, test = "mean.var.adjusted"
+    ),
+    "mediation/serial, theta" = pml_case(
+      "sem",
+      serial_mediation,
+      mimic_data,
+      parameterization = "theta",
+      test = "mean.var.adjusted"
+    ),
+    "mediation/equal paths" = pml_case(
+      "sem",
+      "y1 ~ x1\ny2 ~ b*y1\ny3 ~ b*y2 + x1",
+      mimic_data,
+      test = "mean.var.adjusted"
+    ),
+    "mediation/latent" = pml_case(
+      "sem",
+      "f =~ y4 + y5 + y6\ny1 ~ x1\nf ~ y1\ny2 ~ f + y1",
+      mimic_data,
+      test = "mean.var.adjusted"
+    ),
+    "nested/correlated" = pml_case(
+      "cfa", two_factors_five_items, bfi, std.lv = TRUE, test = "mean.var.adjusted"
+    ),
+    "nested/orthogonal" = pml_case(
+      "cfa",
+      two_factors_five_items,
+      bfi,
+      std.lv = TRUE,
+      orthogonal = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "nested/equal loadings" = pml_case(
+      "cfa",
+      "A =~ A1 + a*A2 + a*A3 + A4 + A5\nC =~ C1 + b*C2 + b*C3 + C4 + C5",
+      bfi,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "missing/listwise" = pml_case(
+      "cfa",
+      simulated_model,
+      simulated_listwise,
+      std.lv = TRUE,
+      missing = "listwise",
+      test = "mean.var.adjusted"
+    ),
+    "missing/pairwise" = pml_case(
+      "cfa",
+      simulated_model,
+      simulated_missing,
+      std.lv = TRUE,
+      missing = "pairwise",
+      test = "mean.var.adjusted"
+    ),
+    "missing/available.cases" = pml_case(
+      "cfa",
+      simulated_model,
+      simulated_missing,
+      std.lv = TRUE,
+      missing = "available.cases",
+      test = "mean.var.adjusted"
+    ),
+    "missing/pairwise, orthogonal" = pml_case(
+      "cfa",
+      simulated_model,
+      simulated_missing,
+      std.lv = TRUE,
+      orthogonal = TRUE,
+      missing = "pairwise",
+      test = "mean.var.adjusted"
+    ),
+    "missing/available.cases, orthogonal" = pml_case(
+      "cfa",
+      simulated_model,
+      simulated_missing,
+      std.lv = TRUE,
+      orthogonal = TRUE,
+      missing = "available.cases",
+      test = "mean.var.adjusted"
+    ),
+    "weights/design" = pml_case(
+      "cfa",
+      two_factors_four_items,
+      bfi_weights,
+      std.lv = TRUE,
+      test = "mean.var.adjusted",
+      sampling.weights = "w"
+    ),
+    "weights/frequency" = pml_case(
+      "cfa",
+      two_factors_four_items,
+      bfi_weights,
+      std.lv = TRUE,
+      test = "mean.var.adjusted",
+      sampling.weights = "w",
+      sampling.weights.type = "frequency"
+    ),
+    "weights/missing" = pml_case(
+      "cfa",
+      two_factors_four_items,
+      bfi_weights_missing,
+      std.lv = TRUE,
+      test = "mean.var.adjusted",
+      sampling.weights = "w",
+      missing = "pairwise"
+    ),
+    "clusters/clusters" = pml_case(
+      "cfa",
+      two_factors_four_items,
+      bfi_weights,
+      std.lv = TRUE,
+      test = "none",
+      cluster = "cl"
+    ),
+    "clusters/weights and clusters" = pml_case(
+      "cfa",
+      two_factors_four_items,
+      bfi_weights,
+      std.lv = TRUE,
+      test = "none",
+      sampling.weights = "w",
+      cluster = "cl"
+    ),
+    "constraints/linear" = pml_case(
+      "cfa",
+      "A =~ A1 + a*A2 + b*A3 + A4\nC =~ C1 + C2 + C3 + C4\na == 0.5*b + 0.1",
+      bfi_600,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "constraints/fixed threshold" = pml_case(
+      "cfa",
+      paste(two_factors_four_items, "\nA1 | -0.4*t1"),
+      bfi_600,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "constraints/equal variances" = pml_case(
+      "cfa",
+      paste(two_factors_four_items, "\nA ~~ v*A\nC ~~ v*C"),
+      bfi_600,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    ),
+    "constraints/variance ratio" = pml_case(
+      "cfa",
+      paste(two_factors_four_items, "\nA ~~ v1*A\nC ~~ v2*C\nv1 == 2*v2"),
+      bfi_600,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    ),
+    "latent covariances/free" = pml_case(
+      "cfa", three_factors_four_items, bfi_800, std.lv = TRUE, test = "mean.var.adjusted"
+    ),
+    "latent covariances/zero" = pml_case(
+      "cfa",
+      paste(three_factors_four_items, "\nA ~~ 0*E"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "latent covariances/fixed" = pml_case(
+      "cfa",
+      paste(three_factors_four_items, "\nA ~~ 0.3*C"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "latent covariances/equal" = pml_case(
+      "cfa",
+      paste(three_factors_four_items, "\nA ~~ r*C\nA ~~ r*E"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "latent covariances/fixed, marker" = pml_case(
+      "cfa",
+      paste(three_factors_four_items, "\nA ~~ 0.1*E"),
+      bfi_800,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    ),
+    "latent covariances/equal, marker" = pml_case(
+      "cfa",
+      paste(three_factors_four_items, "\nA ~~ r*C\nA ~~ r*E"),
+      bfi_800,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    ),
+    "bifactor" = pml_case(
+      "cfa",
+      paste(
         three_factors_four_items,
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "latent covariances/zero" = function(fit) {
-      fit$cfa(
-        paste(three_factors_four_items, "\nA ~~ 0*E"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "latent covariances/fixed" = function(fit) {
-      fit$cfa(
-        paste(three_factors_four_items, "\nA ~~ 0.3*C"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "latent covariances/equal" = function(fit) {
-      fit$cfa(
-        paste(three_factors_four_items, "\nA ~~ r*C\nA ~~ r*E"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "latent covariances/fixed, marker" = function(fit) {
-      fit$cfa(
-        paste(three_factors_four_items, "\nA ~~ 0.1*E"),
-        bfi_800,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "latent covariances/equal, marker" = function(fit) {
-      fit$cfa(
-        paste(three_factors_four_items, "\nA ~~ r*C\nA ~~ r*E"),
-        bfi_800,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "bifactor" = function(fit) {
-      fit$cfa(
-        paste(
-          three_factors_four_items,
-          "\nG =~ A1 + A2 + C1 + C2 + E1 + E2\nG ~~ 0*A\nG ~~ 0*C\nG ~~ 0*E"
-        ),
-        bfi_800,
-        std.lv = TRUE
-      )
-    },
-    "structural/residual covariances" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nA1 ~~ A2\nC1 ~~ E1"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/residual covariances, marker" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nA1 ~~ A2\nC1 ~~ E1"),
-        bfi_800,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/regressions" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nC ~ A\nE ~ A + C"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/regressions, marker" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nC ~ A\nE ~ A + C"),
-        bfi_800,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/two regressions, marker" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nE ~ A + C"),
-        bfi_800,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/two regressions" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nE ~ A + C"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/equal regressions" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nE ~ b*A + b*C"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/regressions and residual covariance" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nC ~ A\nE ~ A + C\nA1 ~~ A2"),
-        bfi_800,
-        std.lv = TRUE,
-        test = "mean.var.adjusted"
-      )
-    },
-    "structural/higher order, marker" = function(fit) {
-      fit$sem(
-        paste(three_factors_four_items, "\nG =~ A + C + E"),
-        bfi_800,
-        std.lv = FALSE,
-        test = "mean.var.adjusted"
-      )
-    }
+        "\nG =~ A1 + A2 + C1 + C2 + E1 + E2\nG ~~ 0*A\nG ~~ 0*C\nG ~~ 0*E"
+      ),
+      bfi_800,
+      std.lv = TRUE
+    ),
+    "structural/residual covariances" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nA1 ~~ A2\nC1 ~~ E1"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/residual covariances, marker" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nA1 ~~ A2\nC1 ~~ E1"),
+      bfi_800,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/regressions" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nC ~ A\nE ~ A + C"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/regressions, marker" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nC ~ A\nE ~ A + C"),
+      bfi_800,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/two regressions, marker" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nE ~ A + C"),
+      bfi_800,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/two regressions" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nE ~ A + C"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/equal regressions" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nE ~ b*A + b*C"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/regressions and residual covariance" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nC ~ A\nE ~ A + C\nA1 ~~ A2"),
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
+    ),
+    "structural/higher order, marker" = pml_case(
+      "sem",
+      paste(three_factors_four_items, "\nG =~ A + C + E"),
+      bfi_800,
+      std.lv = FALSE,
+      test = "mean.var.adjusted"
+    )
   ),
   multigroup_cases("delta"),
   multigroup_cases("theta"),
   list(
     "multigroup-extra/latent variances" = multigroup_extra_case(
-      two_factors_three_items,
-      c("loadings", "lv.variances")
+      two_factors_three_items, c("loadings", "lv.variances")
     ),
     "multigroup-extra/latent covariances" = multigroup_extra_case(
-      two_factors_three_items,
-      c("loadings", "lv.covariances")
+      two_factors_three_items, c("loadings", "lv.covariances")
     ),
     "multigroup-extra/latent variances and covariances, marker" = multigroup_extra_case(
       two_factors_three_items,
@@ -801,8 +681,7 @@ lavaan_pml_cases <- c(
       c("thresholds", "loadings", "intercepts", "means")
     ),
     "multigroup-extra/residuals" = multigroup_extra_case(
-      two_factors_three_items,
-      c("thresholds", "loadings", "residuals")
+      two_factors_three_items, c("thresholds", "loadings", "residuals")
     ),
     "multigroup-extra/residuals, theta" = multigroup_extra_case(
       two_factors_three_items,
@@ -824,10 +703,7 @@ lavaan_pml_cases <- c(
       group.partial = "A =~ A2"
     ),
     "multigroup-extra/clusters" = multigroup_extra_case(
-      two_factors_three_items,
-      "loadings",
-      cluster = "cl",
-      test = "none"
+      two_factors_three_items, "loadings", cluster = "cl", test = "none"
     ),
     "multigroup-extra/weights normalised within groups" = multigroup_extra_case(
       two_factors_three_items,
@@ -849,15 +725,15 @@ pml_summary <- function(fit, with_vcov) {
     )],
     vcov = if (with_vcov) unclass(vcov(fit)),
     fitted = fitted(fit),
-    logl = fit@optim$logl,
+    logl = lavaan::lavTech(fit, "optim")$logl,
     nobs = lavaan::lavInspect(fit, "nobs"),
-    test = lapply(fit@test, function(x) {
+    test = lapply(lavaan::lavInspect(fit, "test"), function(x) {
       x[intersect(
         names(x),
         c("stat", "stat.group", "df", "pvalue", "scaling.factor")
       )]
     }),
-    fit_measures = if (!identical(fit@Options$test, "none")) {
+    fit_measures = if (!identical(lavaan::lavInspect(fit, "options")$test, "none")) {
       unclass(fitMeasures(fit))
     }
   )

@@ -28,7 +28,7 @@ struct BvnormParams {
   double one_minus_rho_sq;
   double sd_cond;
   double inv_two_pi_sd;
-  // quadrature terms; each branch of cdf reads its own arrays
+  // quadrature terms, each branch of cdf reads its own arrays
   double quad_rho[NQ];
   double quad_inv_var[NQ];
   double quad_weight[NQ];

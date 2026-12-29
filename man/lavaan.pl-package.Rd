@@ -5,7 +5,7 @@
 \alias{lavaan.pl-package}
 \title{lavaan.pl: Fast Pairwise Likelihood Estimation for Latent Variable Models}
 \description{
-Provides pairwise stochastic approximation and exact pairwise maximum likelihood estimation for latent variable models with ordinal, numeric, and mixed indicators, extending the 'lavaan' framework with fast C++ routines for estimation, sandwich standard errors, and pairwise likelihood ratio tests.
+Provides pairwise stochastic approximation and exact pairwise maximum likelihood estimation for latent variable models with ordinal, numeric, and mixed items.
 }
 \section{Main features}{
 
@@ -52,11 +52,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Giuseppe Alfonzetti \email{giuseppe.alfonzetti@uniud.it} (\href{https://orcid.org/0000-0002-6118-6553}{ORCID})
+\strong{Maintainer}: Giuseppe Alfonzetti \email{giuseppe.alfonzetti@unipd.it} (\href{https://orcid.org/0000-0002-6118-6553}{ORCID})
 
 Authors:
 \itemize{
-  \item Giuseppe Alfonzetti \email{giuseppe.alfonzetti@uniud.it} (\href{https://orcid.org/0000-0002-6118-6553}{ORCID})
+  \item Giuseppe Alfonzetti \email{giuseppe.alfonzetti@unipd.it} (\href{https://orcid.org/0000-0002-6118-6553}{ORCID})
   \item Haziq Jamil \email{haziq.jamil@gmail.com} (\href{https://orcid.org/0000-0003-3298-1010}{ORCID})
 }
 

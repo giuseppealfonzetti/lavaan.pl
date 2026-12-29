@@ -1,4 +1,4 @@
-# Variance of the estimates: computes H, inv_h, J, sandwich asymptotic variance,
+# Compute H, inv_h, J, sandwich asymptotic variance,
 # SA optimisation noise, and one-Newton-step distance from the optimum.
 # @param obj Internal fit.
 # @param numderiv Numerical Hessian from the analytic gradient.
@@ -28,7 +28,7 @@ compute_var <- function(obj, numderiv = FALSE) {
     transform_jacobian(obj$model, obj$parameter_vector, obj$data$nthr)
   )
 
-  # full-space H and J; numerical H symmetrised as in lavaan.
+  # full-space H and J with numerical H symmetrised as in lavaan
   HJ <- with_rcpp_threads(obj$cores, {
     hj <- eval_sandwich(
       obj$parameter_vector,

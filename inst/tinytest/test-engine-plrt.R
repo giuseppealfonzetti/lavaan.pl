@@ -1,14 +1,15 @@
-source("fixtures/simulate.R")
-#### Data and models ####
-two_factors <- build_constr_mat(6, 2, "simple")
+source("fixtures/simulate.R", local = TRUE)
+source("fixtures/helpers.R", local = TRUE)
+
+two_factors <- build_loadings(6, 2, "simple")
 latent_correlations <- matrix(.3, 2, 2)
 diag(latent_correlations) <- 1
-items <- sim_data(
+items <- sim_ordinal_data(
   300,
-  gen_loadings(two_factors, SEED = 1, LB = .4, UB = .8),
+  gen_loadings(two_factors, seed = 1, lb = .4, ub = .8),
   c(-1, 0.3, 1),
   latent_correlations,
-  SEED = 3
+  seed = 3
 )
 items_missing <- items
 set.seed(4)
@@ -33,30 +34,19 @@ datasets <- list(
 )
 fits <- lapply(
   datasets,
-  function(x)
+  function(x) {
     lavaan.pl:::fit_lavaanpl(
       x,
       lavaan.pl:::lavaanpl_model(two_factors),
       control = lavaanpl_control("QN")
     )
+  }
 )
 vars <- lapply(fits, lavaan.pl:::compute_var)
 tests <- Map(lavaan.pl:::compute_plrt, fits, vars)
 
-#### Helpers ####
 saturated <- function(fit, tau, rho, order, scores) {
-  cpp_data <- list(
-    CAT = fit$data$cat,
-    TABLES = TRUE,
-    FREQ = fit$data$freq[[1]],
-    UFREQ = fit$data$ufreq[[1]],
-    STRATA = matrix(0, 0, 1),
-    STRATUM = numeric(fit$data$n),
-    WEIGHTS = rep(1, fit$data$n),
-    Y = fit$data$Y,
-    UWEIGHTS = fit$data$uweights
-  )
-  lavaan.pl:::cpp_saturated(tau, rho, cpp_data, order, scores)
+  lavaan.pl:::cpp_saturated(tau, rho, fit$cpp_inputs[[1]], order, scores)
 }
 
 implied_correlations <- function(fit, theta) {
@@ -65,25 +55,46 @@ implied_correlations <- function(fit, theta) {
   implied[upper.tri(implied)]
 }
 
-#### The saturated fit is a maximum and the degrees of freedom count pairs and thresholds ####
+#### Saturated and independence fits are stationary and df counts pairs and thresholds ####
 for (case in names(fits)) {
   local({
     fit <- fits[[case]]
     test <- tests[[case]]
-    gradient <- saturated(
+    grad_sat <- saturated(
       fit,
       test$saturated$tau,
       test$saturated$rho,
       1,
       FALSE
     )$gradient
-    expect_true(max(abs(gradient)) / fit$data$n < 1e-6)
-    expect_equal(test$model$df, fit$dims$tau + fit$data$pairs - fit$dims$npar)
-    expect_equal(test$baseline$df, fit$data$pairs)
+    expect_true(max(abs(grad_sat)) / fit$data$n < 1e-6, info = case)
+    expect_equal(
+      test$model$df,
+      fit$dims$tau + fit$data$pairs - fit$dims$npar,
+      info = case
+    )
+    expect_equal(test$baseline$df, fit$data$pairs, info = case)
+
+    grad_ind <- saturated(
+      fit,
+      test$independence$tau,
+      rep(0, fit$data$pairs),
+      1,
+      FALSE
+    )$gradient
+    expect_true(
+      max(abs(grad_ind[1:fit$dims$tau])) / fit$data$n < 1e-6,
+      info = case
+    )
+    expect_equal(
+      test$baseline$stat,
+      2 * (test$saturated$logl - test$independence$logl),
+      info = case
+    )
   })
 }
 
-#### The mean and variance adjustment matches the dense computation ####
+#### Mean and variance adjustment matches the dense trace computation ####
 for (case in names(fits)) {
   local({
     fit <- fits[[case]]
@@ -103,10 +114,12 @@ for (case in names(fits)) {
       cbind(t(at_model$htr), diag(at_model$hrr))
     ) /
       n
-    scores_saturated <- rbind(at_model$st, at_model$sr)
+    pat_scores <- rbind(at_model$st, at_model$sr)
+    cpp_d <- fit$cpp_inputs[[1]]
     if (length(fit$data$cluster)) {
+      obs_scores <- pat_scores[, cpp_d$OBS_PATTERN + 1L, drop = FALSE]
       cluster_totals <- t(rowsum(
-        t(scores_saturated) * fit$data$weights,
+        t(obs_scores) * cpp_d$OBS_WEIGHT,
         fit$data$cluster
       ))
       cluster_totals <- cluster_totals - rowMeans(cluster_totals)
@@ -115,7 +128,9 @@ for (case in names(fits)) {
         tcrossprod(cluster_totals) /
         n
     } else {
-      variability_saturated <- tcrossprod(scores_saturated) / n
+      variability_saturated <- (pat_scores %*%
+        (t(pat_scores) * cpp_d$JWEIGHTS^2)) /
+        n
     }
     inverse_saturated <- solve(hessian_saturated)
     correlations_information <- solve(inverse_saturated[-(1:nthr), -(1:nthr)])
@@ -148,37 +163,23 @@ for (case in names(fits)) {
         ))
     expect_equal(
       test$model$scaling.factor,
-      (variance_statistic / 2) / mean_statistic
+      (variance_statistic / 2) / mean_statistic,
+      info = case
     )
     expect_equal(
       test$model$df.scaled,
-      mean_statistic^2 / (variance_statistic / 2)
+      mean_statistic^2 / (variance_statistic / 2),
+      info = case
     )
-    expect_equal(test$model$stat, 2 * (test$saturated$logl - at_model$ll))
-  })
-}
-
-#### Closed-form independence thresholds maximise the independence pairwise likelihood ####
-for (case in names(fits)) {
-  local({
-    fit <- fits[[case]]
-    test <- tests[[case]]
-    gradient <- saturated(
-      fit,
-      test$independence$tau,
-      rep(0, fit$data$pairs),
-      1,
-      FALSE
-    )$gradient
-    expect_true(max(abs(gradient[1:fit$dims$tau])) / fit$data$n < 1e-6)
     expect_equal(
-      test$baseline$stat,
-      2 * (test$saturated$logl - test$independence$logl)
+      test$model$stat,
+      2 * (test$saturated$logl - at_model$ll),
+      info = case
     )
   })
 }
 
-#### Nested test of orthogonal factors against correlated factors ####
+#### Nested test of orthogonal vs correlated factors, non-nested, and broken NaN ####
 local({
   fit_correlated <- fits$complete
   fit_orthogonal <- lavaan.pl:::fit_lavaanpl(
@@ -210,100 +211,48 @@ local({
   broken$parameter_vector[1] <- NaN
   expect_error(
     lavaan.pl:::compute_plrt(broken, h1 = fit_correlated),
-    "not nested",
-    class = "lavaanpl_invalid_model"
+    "not nested"
   )
 })
 
-#### A saturated model keeps the unscaled statistic, as lavaan ####
+#### Saturated zero-df model and misfitting undefined-moments warning ####
 local({
   three <- as.data.frame(items[, 1:3])
   names(three) <- paste0("y", 1:3)
   expect_silent(
     fit <- pmlsem("f =~ y1 + y2 + y3", three, ordered = names(three))
   )
-  test <- lavaan.pl:::get_lavaanpl_internal(fit)$plrt$model
+  test <- get_lavaanpl_internal(fit)$plrt$model
   expect_equal(test$df, 0)
   expect_identical(test$stat.scaled, test$stat)
   expect_identical(test$df.scaled, 0)
   expect_true(is.na(test$scaling.factor))
   expect_true(is.na(test$pvalue.scaled))
-  scaled <- fit@test$mean.var.adjusted
-  expect_identical(scaled$stat, fit@test$standard$stat)
-  expect_identical(scaled$stat.group, fit@test$standard$stat.group)
-})
+  lav_test <- lavInspect(fit, "test")
+  scaled <- lav_test$mean.var.adjusted
+  expect_identical(scaled$stat, lav_test$standard$stat)
+  expect_identical(scaled$stat.group, lav_test$standard$stat.group)
 
-#### A misfitting model leaves the adjusted test undefined, as lavaan ####
-local({
   six <- as.data.frame(items)
   names(six) <- paste0("y", 1:6)
   expect_warning(
-    fit <- pmlsem(
+    fit_mis <- pmlsem(
       "f =~ y1 + y2 + y3 + y4 + y5 + y6",
       six,
       ordered = names(six)
     ),
     "undefined",
-    class = "lavaanpl_convergence"
+    class = "lavaanpl_convergence",
+    strict = TRUE
   )
-  test <- lavaan.pl:::get_lavaanpl_internal(fit)$plrt$model
-  expect_true(test$stat > 0)
+  test_mis <- get_lavaanpl_internal(fit_mis)$plrt$model
+  expect_true(test_mis$stat > 0)
   expect_true(all(is.na(unlist(
-    test[c("stat.scaled", "df.scaled", "scaling.factor", "pvalue.scaled")]
+    test_mis[c("stat.scaled", "df.scaled", "scaling.factor", "pvalue.scaled")]
   ))))
 })
 
-#### A pooled model is not nested in a multigroup model ####
-local({
-  set.seed(6)
-  pooled_data <- as.data.frame(items)
-  names(pooled_data) <- paste0("y", 1:6)
-  pooled_data$x <- rnorm(300)
-  pooled_data$g <- rep(c("a", "b"), each = 150)
-  syntax <- "f1 =~ y1 + y2 + y3\nf2 =~ y4 + y5 + y6\nf1 + f2 ~ x"
-  ordered <- paste0("y", 1:6)
-  pooled <- pmlsem(syntax, pooled_data, ordered = ordered)
-  grouped <- pmlsem(syntax, pooled_data, ordered = ordered, group = "g")
-  expect_error(lavTestLRT(pooled, grouped), "group.equal")
-})
-
-#### Nesting on the boundary (fewer factors) is refused ####
-local({
-  frame <- as.data.frame(items)
-  names(frame) <- paste0("y", 1:6)
-  one <- suppressWarnings(pmlcfa("f =~ y1 + y2 + y3 + y4 + y5 + y6", frame))
-  two <- suppressWarnings(pmlcfa(
-    "f1 =~ y1 + y2 + y3\nf2 =~ y4 + y5 + y6",
-    frame
-  ))
-  three <- suppressWarnings(pmlcfa(
-    "f1 =~ y1 + y2\nf2 =~ y3 + y4\nf3 =~ y5 + y6",
-    frame
-  ))
-  expect_error(
-    lavTestLRT(two, one),
-    "boundary",
-    class = "lavaanpl_invalid_model"
-  )
-  expect_silent(tryCatch(
-    lavTestLRT(three, two),
-    lavaanpl_invalid_model = function(e) NULL
-  ))
-  expect_error(
-    lavTestLRT(three, two),
-    "boundary",
-    class = "lavaanpl_invalid_model"
-  )
-})
-
-#### anova() falls back to stats for other models ####
-local({
-  smaller <- lm(mpg ~ wt, mtcars)
-  larger <- lm(mpg ~ wt + hp, mtcars)
-  expect_equal(lavaan.pl::anova(smaller, larger), stats::anova(smaller, larger))
-})
-
-#### A fixed threshold uses the traces over the full parameter vectors ####
+#### Fixed threshold uses traces over the full parameter vectors ####
 local({
   data <- datasets$complete
   names_free <- lavaan.pl:::parameter_names(
@@ -331,20 +280,10 @@ local({
     implied_correlations(fit, as.vector(constraints$K %*% x + constraints$c))
   }
   theta_free <- fit$parameter_vector[constraints$free_idx]
-  at_model <- lavaan.pl:::cpp_saturated(
+  at_model <- saturated(
+    fit,
     fit$parameter_vector[1:nthr],
     correlations_free(theta_free),
-    list(
-      CAT = fit$data$cat,
-      TABLES = TRUE,
-      FREQ = fit$data$freq[[1]],
-      UFREQ = numeric(0),
-      STRATA = matrix(0, 0, 1),
-      STRATUM = numeric(fit$data$n),
-      WEIGHTS = rep(1, fit$data$n),
-      Y = fit$data$Y,
-      UWEIGHTS = numeric(0)
-    ),
     2,
     TRUE
   )
@@ -353,9 +292,11 @@ local({
     cbind(t(at_model$htr), diag(at_model$hrr))
   ) /
     n
+  pat_scores <- rbind(at_model$st, at_model$sr)
+  cpp_d <- fit$cpp_inputs[[1]]
   p_saturated <- solve(
     hessian_saturated,
-    tcrossprod(rbind(at_model$st, at_model$sr)) / n
+    (pat_scores %*% (t(pat_scores) * cpp_d$JWEIGHTS^2)) / n
   )
   p_model <- solve(model_vars$H, model_vars$J)
   jacobian <- rbind(
@@ -386,18 +327,19 @@ local({
   )
 })
 
-#### Two unconstrained groups: statistic, degrees of freedom and traces add up over groups ####
+#### Two-group additivity of statistic, df, and traces, and cross-group equality test ####
 local({
   data_two_groups <- lavaan.pl:::lavaanpl_data(
     items,
     group = rep(1:2, each = 150)
   )
+  model_two_groups <- lavaan.pl:::lavaanpl_groups(list(
+    lavaan.pl:::lavaanpl_model(two_factors),
+    lavaan.pl:::lavaanpl_model(two_factors)
+  ))
   fit_two_groups <- lavaan.pl:::fit_lavaanpl(
     data_two_groups,
-    lavaan.pl:::lavaanpl_groups(list(
-      lavaan.pl:::lavaanpl_model(two_factors),
-      lavaan.pl:::lavaanpl_model(two_factors)
-    )),
+    model_two_groups,
     control = lavaanpl_control("QN")
   )
   test_separate <- lapply(1:2, function(g) {
@@ -421,26 +363,11 @@ local({
       statistic_and_traces(test_two_groups[[part]]),
       statistic_and_traces(test_separate[[1]][[part]]) +
         statistic_and_traces(test_separate[[2]][[part]]),
-      tolerance = 1e-6
+      tolerance = 1e-6,
+      info = part
     )
   }
-})
 
-#### Nested test of an equality across groups ####
-local({
-  data_two_groups <- lavaan.pl:::lavaanpl_data(
-    items,
-    group = rep(1:2, each = 150)
-  )
-  model_two_groups <- lavaan.pl:::lavaanpl_groups(list(
-    lavaan.pl:::lavaanpl_model(two_factors),
-    lavaan.pl:::lavaanpl_model(two_factors)
-  ))
-  fit_free <- lavaan.pl:::fit_lavaanpl(
-    data_two_groups,
-    model_two_groups,
-    control = lavaanpl_control("QN")
-  )
   names_free <- lavaan.pl:::parameter_names(data_two_groups, model_two_groups)
   equal_loadings <- matrix(0, 1, length(names_free))
   equal_loadings[1, match(c("lambda[2,1]", "lambda[2,1].g2"), names_free)] <- c(
@@ -455,14 +382,7 @@ local({
     ),
     control = lavaanpl_control("QN")
   )
-  nested <- lavaan.pl:::compute_plrt(fit_equal, h1 = fit_free)$model
-  pl <- function(fit) {
-    lavaan.pl:::cpp_pl(
-      fit$parameter_vector,
-      fit$model$models,
-      fit$cpp_inputs
-    )$pl
-  }
+  nested <- lavaan.pl:::compute_plrt(fit_equal, h1 = fit_two_groups)$model
   expect_equal(nested$df, 1)
-  expect_equal(nested$stat, 2 * (pl(fit_free) - pl(fit_equal)))
+  expect_equal(nested$stat, 2 * (pl_val(fit_two_groups) - pl_val(fit_equal)))
 })

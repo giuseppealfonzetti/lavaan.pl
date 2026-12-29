@@ -10,7 +10,7 @@ arg_key <- function(x) {
 # Guard pmlcfa()/pmlsem()/pmlgrowth() against an explicit model.type argument.
 # Returns the wrapper call rewritten as a lavaan.pl() call.
 # @param sc The wrapper's sys.call().
-# @param type Model type: "cfa", "sem" or "growth".
+# @param type Model type ("cfa", "sem", or "growth").
 check_wrapper_call <- function(sc, type) {
   given <- as.character(names(sc))
   if (any(nchar(given) > 5L & startsWith("model.type", given))) {
@@ -307,7 +307,7 @@ build_template_lavargs <- function(args, model, data, ordered) {
   } else {
     "robust.huber.white"
   }
-  # default test: mean.var.adjusted, or standard with clusters
+  # default to mean.var.adjusted, or standard with clusters
   if (!("test" %in% names(lavargs)) || identical(lavargs$test, "default")) {
     lavargs$test <- if (args$has_cluster) "standard" else "mean.var.adjusted"
   } else if (args$has_cluster && is.character(lavargs$test)) {
@@ -324,7 +324,7 @@ build_template_lavargs <- function(args, model, data, ordered) {
   ) {
     lavargs$conditional.x <- TRUE
   }
-  # samplestats = FALSE: empty cache and no marker swap
+  # empty cache and no marker swap when samplestats = FALSE
   if (isFALSE(lavargs$samplestats)) {
     lavargs$slot_cache <- list()
     lavargs$bad.marker.crit <- lavargs$bad.marker.crit %||% 0

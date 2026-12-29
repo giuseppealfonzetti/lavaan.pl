@@ -13,7 +13,7 @@ fit1 <- lavaan::cfa(mod, bfiord, std.lv = TRUE, group = "gender")
 parameterestimates(fit1)
 inspect(fit1, "free") # Now a list of 2, one for each group
 
-# (Weak) Invariance model. Note: Only group 1 LV is set to 1
+# Weak invariance model (only group 1 latent variance is fixed to 1)
 fit2 <- lavaan::cfa(
   mod,
   bfiord,
@@ -24,9 +24,9 @@ fit2 <- lavaan::cfa(
 inspect(fit2, "free")
 lavTables(fit2) # freq counts also accounts for multi groups
 
-# (Strong) Invariance model. Note: because of the restriction on the thresholds,
-# the total variance of the y* cannot be 1 in both groups now, so the var(y*)
-# needs to be estimated in the second group.
+# Strong invariance model (because thresholds are constrained across groups,
+# the total variance of y* cannot be 1 in both groups, so var(y*)
+# needs to be estimated in the second group)
 fit3 <- lavaan::cfa(
   mod,
   bfiord,
@@ -46,7 +46,7 @@ fit4 <- lavaan::cfa(
 )
 partable(fit4)[partable(fit4)$label == "a", ]
 
-## ---- Constraints in lavaan --------------------------------------------------
+# Constraints in lavaan
 
 # Setting equality constraints is like doing a linear transformation of the full
 # or unpacked version of the coefficients. The optimiser will work with the

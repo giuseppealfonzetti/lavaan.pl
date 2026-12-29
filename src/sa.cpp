@@ -34,7 +34,7 @@ constexpr int MAX_AUTO_ITERS = 100000000;
 
 using Clock = std::chrono::steady_clock;
 
-// Phases recorded on the SA path (matches sa-note.qmd).
+// Phases recorded on the SA path.
 enum class SaPhase { start = 0, warmup = 1, sqn = 2, averaging = 3 };
 
 // Human-readable name for a recorded SA phase.

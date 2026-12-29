@@ -1,4 +1,4 @@
-# Pairwise likelihood ratio test: against h1 (nested) or against the saturated
+# Pairwise likelihood ratio test against h1 (nested) or against the saturated
 # and independence baseline models when h1 is NULL.
 # @param obj Internal fit.
 # @param vars Variance components from `compute_var()`.
@@ -35,7 +35,7 @@ plrt_adjust <- function(stat, df, e, v) {
     scaling.factor = 1 / c1,
     pvalue.scaled = NA
   )
-  # saturated model: unscaled, as lavaan; undefined when moments not positive.
+  # keep saturated model unscaled as in lavaan, undefined if moments not positive
   if (df == 0) {
     out$stat.scaled <- total
     out$df.scaled <- 0
@@ -119,7 +119,7 @@ embed_group_parameters <- function(
     )
     par$alpha <- target_model$alpha
   }
-  # fold regressions into psi; rescale factors to h1's markers or variances.
+  # fold regressions into psi and rescale factors to h1's markers or variances
   if (all(target_model$beta %in% 0)) {
     implied_psi <- ib %*% par$psi %*% t(ib)
     markers <- cbind(
@@ -289,7 +289,7 @@ plrt_fit <- function(obj, vars) {
     (if (length(data$weights)) data$weights else 1)
   fits <- lapply(seq_len(data$ngroups), function(g) {
     rows <- data$group == g - 1
-    # independence start: marginal thresholds, numeric means and scales.
+    # independence starting values from marginal thresholds, numeric means, and scales
     tau_ind <- unlist(lapply(seq_len(data$p), function(j) {
       marginal_thresholds(Y[rows, j], v[rows], data$cat[j])
     }))
@@ -330,7 +330,7 @@ plrt_fit <- function(obj, vars) {
   tau_ind <- unlist(lapply(fits, function(x) x$tau_ind))
   ll_sat <- vapply(fits, function(x) x$ll, numeric(1))
 
-  # pl and moment terms at tau, rho; delta adds the model's correction
+  # pl and moment terms at tau and rho, with delta adding the model correction
   sat_terms <- function(tau, rho, delta = NULL, full = FALSE) {
     out <- list(ll = numeric(0), e = 0, v = 0, dad = 0)
     for (g in seq_len(data$ngroups)) {
@@ -363,7 +363,7 @@ plrt_fit <- function(obj, vars) {
     out
   }
 
-  # model test: correlation-only terms when tau is free and all items ordinal.
+  # use correlation-only terms when tau is free and all items are ordinal
   lc <- obj$lincon
   r <- cpp_reduced_form(obj$parameter_vector, obj$model$models, inputs)
   jac <- project_jacobian(lc, r$jacobian)

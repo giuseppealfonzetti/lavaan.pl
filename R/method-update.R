@@ -57,7 +57,7 @@ setMethod(
       )
     }
 
-    # Resolve the caller's environment: setMethod() inserts a `.local` wrapper
+    # Resolve the caller's environment because setMethod() inserts a `.local` wrapper
     # frame when the method's formals differ from the generic `update(object, ...)`.
     caller <- parent.frame(2L)
     outer_call <- match.call(

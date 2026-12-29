@@ -2,16 +2,14 @@ Package: lavaan.pl
 Title: Fast Pairwise Likelihood Estimation for Latent Variable Models
 Version: 0.1.0.9002
 Authors@R: c(
-    person("Giuseppe", "Alfonzetti", , "giuseppe.alfonzetti@uniud.it", role = c("aut", "cre"),
+    person("Giuseppe", "Alfonzetti", , "giuseppe.alfonzetti@unipd.it", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-6118-6553")),
     person("Haziq", "Jamil", , "haziq.jamil@gmail.com", role = "aut",
            comment = c(ORCID = "0000-0003-3298-1010"))
   )
 Description: Provides pairwise stochastic approximation and exact pairwise
     maximum likelihood estimation for latent variable models with ordinal,
-    numeric, and mixed indicators, extending the 'lavaan' framework with
-    fast C++ routines for estimation, sandwich standard errors, and pairwise
-    likelihood ratio tests.
+    numeric, and mixed items.
 License: MIT + file LICENSE
 URL: https://giuseppealfonzetti.github.io/lavaan.pl/
 BugReports: https://github.com/giuseppealfonzetti/lavaan.pl/issues
@@ -34,7 +32,7 @@ Suggests:
     mizu,
     parallel,
     tinyplot,
-    tinytest
+    tinytest (>= 1.4.3)
 LinkingTo:
     Rcpp,
     RcppEigen,

@@ -1,6 +1,6 @@
 # Initial parameter values, constraint projection, and LKJ warm start.
 
-# Starting vector for the optimiser: defaults or user values, made feasible.
+# Starting vector for the optimiser from defaults or user values, made feasible.
 # @param fit Unfitted internal fit from `fit_lavaanpl()`.
 # @param start Optional user starting vector.
 # @param verbose Print progress messages.
@@ -30,7 +30,7 @@ prepare_initial_values <- function(fit, start, verbose) {
       class = "lavaanpl_convergence"
     )
   }
-  # direct latent covariances: warm start from an LKJ fit.
+  # warm start direct latent covariances from an LKJ fit
   direct <- vapply(model$models, function(x) x$latcov == "direct", logical(1))
   no_implied <- all(is.na(unlist(lapply(model$models, function(x) x$implied))))
   if (
@@ -99,7 +99,7 @@ group_start_values <- function(g, m, data, w) {
     m$numeric & layout$scale
   ])
 
-  # theta parameterization: rescale thresholds by the total item variance.
+  # rescale thresholds by total item variance under theta parameterization
   if (m$parameterization == "theta") {
     par <- vector_to_matrices(m, th, data$nthr)
     L <- par$lambda %*% inv_ib(par)

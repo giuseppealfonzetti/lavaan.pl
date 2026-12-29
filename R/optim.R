@@ -228,7 +228,11 @@ fit_with_sa <- function(fit, std, verbose, check, numderiv = FALSE) {
     }
     cli_warn(
       c(
-        paste0("SA reached the averaging iteration cap ({opt$averaged} iterations) ", detail, "."),
+        paste0(
+          "SA reached the averaging iteration cap ({opt$averaged} iterations) ",
+          detail,
+          "."
+        ),
         "i" = hint
       ),
       class = "lavaanpl_convergence"
@@ -253,7 +257,8 @@ run_sa <- function(start, obj, lincon, control, verbose) {
     pairs_per_iteration = control$pairs_per_iteration,
     alpha = control$alpha,
     burn_iterations = control$burn_iterations %||% -1L,
-    average_iterations = if (saqn) 0L else (control$average_iterations %||% -1L),
+    average_iterations = if (saqn) 0L else
+      (control$average_iterations %||% -1L),
     tol = if (saqn) 0.75 else control$tol,
     sqn_memory = control$sqn_memory,
     decay = if (saqn) 0.51 else control$decay,

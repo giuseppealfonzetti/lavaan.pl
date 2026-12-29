@@ -1,11 +1,11 @@
-# Engine-computed information, hessian or gradient; NULL means ask lavaan.
+# Engine-computed information, hessian, or gradient, or NULL to delegate to lavaan.
 # @param object `lavaan.pl` object.
 # @param what Quantity requested.
 # @param add_labels Add parameter names.
 # @param add_class Add lavaan's print class.
 engine_inspect_matrix <- function(object, what, add_labels, add_class) {
   if (!is.character(what) || length(what) != 1L) return(NULL)
-  key <- tolower(what)
+  key <- chartr("_", ".", tolower(what))
   if (startsWith(key, "vcov") && identical(object@Options$se, "none")) {
     unsupported("{.val {what}} is not available if {.code se = \"none\"}.")
   }
@@ -71,6 +71,58 @@ engine_inspect_matrix <- function(object, what, add_labels, add_class) {
   mat
 }
 
+dispatch_inspect <- function(
+  object,
+  what,
+  add_labels,
+  add_class,
+  missing_labels,
+  missing_class,
+  dots,
+  fallback
+) {
+  resolve_flag <- function(val, is_missing, snake, dot) {
+    if (dot %in% names(dots)) {
+      if (!is_missing) {
+        cli_abort(
+          "Specify only one of {.arg {snake}} or {.arg {dot}}.",
+          class = "lavaanpl_args",
+          call = NULL
+        )
+      }
+      val <- dots[[dot]]
+      dots[[dot]] <<- NULL
+    }
+    val
+  }
+  add_labels <- resolve_flag(
+    add_labels,
+    missing_labels,
+    "add_labels",
+    "add.labels"
+  )
+  add_class <- resolve_flag(
+    add_class,
+    missing_class,
+    "add_class",
+    "add.class"
+  )
+  engine_inspect_matrix(object, what, add_labels, add_class) %||%
+    do.call(
+      fallback,
+      c(
+        list(
+          as_lavaan_synced(object),
+          what = what,
+          add_labels = add_labels,
+          add_class = add_class
+        ),
+        dots
+      ),
+      quote = TRUE
+    )
+}
+
 #' Inspect `lavaan.pl` Model Information
 #'
 #' Extract internal matrices and quantities from a fitted `lavaan.pl` model via
@@ -110,14 +162,16 @@ lavInspect.lavaan.pl <- function(
   add_class = TRUE,
   ...
 ) {
-  engine_inspect_matrix(object, what, add_labels, add_class) %||%
-    lavaan::lavInspect(
-      as_lavaan_synced(object),
-      what = what,
-      add_labels = add_labels,
-      add_class = add_class,
-      ...
-    )
+  dispatch_inspect(
+    object,
+    what,
+    add_labels,
+    add_class,
+    missing(add_labels),
+    missing(add_class),
+    list(...),
+    lavaan::lavInspect
+  )
 }
 
 #' @rdname lavInspect
@@ -129,14 +183,16 @@ lavTech.lavaan.pl <- function(
   add_class = FALSE,
   ...
 ) {
-  engine_inspect_matrix(object, what, add_labels, add_class) %||%
-    lavaan::lavTech(
-      as_lavaan_synced(object),
-      what = what,
-      add_labels = add_labels,
-      add_class = add_class,
-      ...
-    )
+  dispatch_inspect(
+    object,
+    what,
+    add_labels,
+    add_class,
+    missing(add_labels),
+    missing(add_class),
+    list(...),
+    lavaan::lavTech
+  )
 }
 
 #' @rdname lavInspect

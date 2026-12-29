@@ -1,134 +1,71 @@
-build_constr_mat <- function(
-  P,
-  Q,
-  STRUCT = c('simple', 'triangular', 'crossed'),
-  CROSS = NULL
-) {
-  stopifnot(P > 1, Q > 0)
-  p <- as.integer(P)
-  q <- as.integer(Q)
-
-  STRUCT <- match.arg(STRUCT)
-  if (STRUCT == 'triangular') {
-    # Build lower trinagular matrix
-    out <- matrix(NA, nrow = p, ncol = q)
-    for (j in 1:p) {
-      for (h in 1:q) {
-        if (h > j) out[j, h] <- 0
-      }
-    }
-  } else if (STRUCT == 'simple') {
-    # Each item to one factor
-    loadings_per_factor <- p %/% q
-    remaining_loadings <- p %% q
-
-    out <- matrix(0, nrow = p, ncol = q)
-    for (h in 1:(q - 1)) {
-      out[
-        (loadings_per_factor * (h - 1) + 1):(loadings_per_factor *
-          (h - 1) +
-          loadings_per_factor),
-        h
-      ] <- rep(NA, loadings_per_factor)
-    }
-    h <- q
-    out[
-      (loadings_per_factor * (h - 1) + 1):(loadings_per_factor *
-        (h - 1) +
-        loadings_per_factor +
-        remaining_loadings),
-      h
-    ] <- rep(NA, loadings_per_factor + remaining_loadings)
-  } else if (STRUCT == 'crossed') {
-    if (is.null(CROSS)) CROSS <- 1
-
-    # Each item to one factor
-    loadings_per_factor <- p %/% q
-    remaining_loadings <- p %% q
-
-    out <- matrix(0, nrow = p, ncol = q)
-    for (h in 1:(q - 1)) {
-      out[
-        max(
-          1,
-          (loadings_per_factor * (h - 1) + 1 - CROSS)
-        ):(loadings_per_factor * (h - 1) + loadings_per_factor),
-        h
-      ] <- NA
-    }
-    h <- q
-    out[
-      max(1, (loadings_per_factor * (h - 1) + 1 - CROSS)):(loadings_per_factor *
-        (h - 1) +
-        loadings_per_factor +
-        remaining_loadings),
-      h
-    ] <- NA
+build_loadings <- function(p, q, struct = "simple") {
+  stopifnot(p > 1, q > 0, identical(struct, "simple"))
+  p <- as.integer(p)
+  q <- as.integer(q)
+  per_factor <- p %/% q
+  out <- matrix(0, nrow = p, ncol = q)
+  for (h in seq_len(q)) {
+    start <- per_factor * (h - 1L) + 1L
+    end <- if (h < q) per_factor * h else p
+    out[start:end, h] <- NA
   }
-
-  return(out)
+  out
 }
 
-gen_loadings <- function(CONSTRMAT, FIXED = NULL, SEED = 123, LB = 0, UB = 1) {
-  out <- t(CONSTRMAT)
-  set.seed(SEED)
-  out[is.na(out)] <- if (is.null(FIXED)) runif(sum(is.na(out)), LB, UB) else
-    FIXED
+gen_loadings <- function(structure, fixed = NULL, seed = 123, lb = 0, ub = 1) {
+  out <- t(structure)
+  set.seed(seed)
+  out[is.na(out)] <- if (is.null(fixed)) runif(sum(is.na(out)), lb, ub) else
+    fixed
   t(out)
 }
 
-sim_data <- function(
-  SAMPLE_SIZE,
-  LOADINGS,
-  THRESHOLDS,
-  LATENT_COV,
-  SEED = 123
+sim_ordinal_data <- function(
+  n,
+  loadings,
+  thresholds,
+  latent_cov,
+  seed = 123
 ) {
   stopifnot(
-    SAMPLE_SIZE > 0,
-    is.matrix(LOADINGS),
-    all(is.finite(LOADINGS)),
-    nrow(LOADINGS) > ncol(LOADINGS),
-    !is.unsorted(THRESHOLDS),
-    isSymmetric(LATENT_COV),
-    ncol(LOADINGS) == ncol(LATENT_COV)
+    n > 0,
+    is.matrix(loadings),
+    all(is.finite(loadings)),
+    nrow(loadings) > ncol(loadings),
+    !is.unsorted(thresholds),
+    isSymmetric(latent_cov),
+    ncol(loadings) == ncol(latent_cov)
   )
-  n <- as.integer(SAMPLE_SIZE)
-  loadings <- LOADINGS
-  thresholds <- THRESHOLDS
-  lat_cov <- LATENT_COV
+  n <- as.integer(n)
 
-  set.seed(SEED)
+  set.seed(seed)
 
   p <- nrow(loadings)
   error_variance <- diag(1, p, p) -
-    diag(diag(loadings %*% lat_cov %*% t(loadings)), p, p)
+    diag(diag(loadings %*% latent_cov %*% t(loadings)), p, p)
 
   ev <- eigen(error_variance, symmetric = TRUE)
   errors <- matrix(rnorm(n * p), nrow = n, byrow = TRUE) %*%
     t(ev$vectors %*% (t(ev$vectors) * sqrt(pmax(ev$values, 0))))
-  ev <- eigen(lat_cov, symmetric = TRUE)
-  factors <- matrix(rnorm(n * ncol(lat_cov)), nrow = n, byrow = TRUE) %*%
+  ev <- eigen(latent_cov, symmetric = TRUE)
+  factors <- matrix(rnorm(n * ncol(latent_cov)), nrow = n, byrow = TRUE) %*%
     t(ev$vectors %*% (t(ev$vectors) * sqrt(pmax(ev$values, 0))))
 
-  URV <- factors %*% t(loadings) + errors
+  urv <- factors %*% t(loadings) + errors
 
   out <- matrix(0, n, p)
-  for (i in 1:length(thresholds)) {
-    out[URV > thresholds[i]] <- i
+  for (i in seq_along(thresholds)) {
+    out[urv > thresholds[i]] <- i
   }
 
-  return(out)
+  out
 }
 
-force_tables <- function(inputs, tables) {
-  lapply(inputs, function(d) {
-    d$TABLES <- tables
-    d$FREQ <- if (tables) {
-      lavaan.pl:::cpp_pairs_freq(d$Y, d$CAT, d$WEIGHTS, d$STRATUM)
-    } else {
-      numeric(0)
-    }
-    d
-  })
+bfi_sample <- function(items, size, seed = 1) {
+  data <- as.data.frame(bfi)
+  for (item in items) {
+    data[[item]] <- ordered(data[[item]])
+  }
+  set.seed(seed)
+  data[complete.cases(data[, items]), ][sample(2000, size), ]
 }

@@ -64,7 +64,7 @@ group_param_slices <- function(model, nthr) {
 }
 
 # Constraint scale type per engine parameter slot (matching parameter_blocks
-# order): distinguishes log-transformed variances ("logsd", "logrsd", "logdelta")
+# order), distinguishing log-transformed variances ("logsd", "logrsd", "logdelta")
 # and latent covariance representations ("psi" vs "eta").
 # @param model Group model or `lavaanpl_groups` model.
 # @param nthr Number of thresholds.
