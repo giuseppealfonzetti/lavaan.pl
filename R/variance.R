@@ -3,6 +3,13 @@
 # @param obj Internal fit.
 # @param numderiv Numerical Hessian from the analytic gradient.
 compute_var <- function(obj, numderiv = FALSE) {
+  if (!numderiv && identical(current_sto_fit(obj)$check$pd, FALSE)) {
+    cli_abort(
+      "H not positive definite.",
+      class = "lavaanpl_not_pd",
+      call = NULL
+    )
+  }
   # memo in fit$vars or fit$cache$vars, keyed on the estimate.
   cached <- obj$vars %||% obj$cache$vars
   if (

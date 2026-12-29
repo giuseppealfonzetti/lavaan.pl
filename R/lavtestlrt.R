@@ -53,6 +53,16 @@ lavTestLRT <- function(object, ...) {
     require_fitted(m, "lavTestLRT")
   }
   fits <- lapply(mods, get_lavaanpl_internal)
+  for (i in seq_along(fits)) {
+    fits[[i]] <- check_sa(fits[[i]])
+    if (identical(current_sto_fit(fits[[i]])$check$pd, FALSE)) {
+      cli_abort(
+        "Observed information is not positive definite for model {.val {names(mods)[i]}}.",
+        class = "lavaanpl_not_pd",
+        call = NULL
+      )
+    }
+  }
   ord <- order(-vapply(fits, function(x) x$dims$npar, numeric(1)))
   mods <- mods[ord]
   fits <- fits[ord]
@@ -64,11 +74,21 @@ lavTestLRT <- function(object, ...) {
     df_delta[m + 1] <- out$df.scaled
   }
 
+  # extract one field from each model's test slot
+  test_col <- function(field) {
+    vapply(
+      mods,
+      function(x) {
+        as.numeric(if (length(x@test) > 0L) x@test[[1]][[field]] else NA)
+      },
+      numeric(1)
+    )
+  }
   val <- data.frame(
-    Df = vapply(mods, function(x) as.numeric(x@test[[1]]$df), numeric(1)),
+    Df = test_col("df"),
     PL_AIC = vapply(mods, stats::AIC, numeric(1)),
     PL_BIC = vapply(mods, stats::BIC, numeric(1)),
-    Chisq = vapply(mods, function(x) as.numeric(x@test[[1]]$stat), numeric(1)),
+    Chisq = test_col("stat"),
     `Chisq diff` = stat_delta,
     `Df diff` = df_delta,
     `Pr(>Chisq)` = stats::pchisq(stat_delta, df_delta, lower.tail = FALSE),

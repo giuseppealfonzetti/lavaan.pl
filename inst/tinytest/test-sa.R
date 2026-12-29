@@ -69,30 +69,52 @@ local({
   expect_true(distance_in_se(fit_sa, fit_pml) < 1)
 })
 
-#### SA uses SQN preconditioning and fixed-epoch Polyak-Ruppert averaging ####
+#### SA uses SQN preconditioning and batch-means stopped Polyak-Ruppert averaging ####
 local({
   expect_identical(fit_sa$sto_fit$gain, "sqn")
   expect_false(fit_sa$sto_fit$fisher_computed)
   expect_true(fit_sa$sto_fit$sqn_pairs > 0L)
-  expect_identical(fit_sa$sto_fit$burn_epochs, 16L)
-  expect_identical(
-    fit_sa$sto_fit$average_epochs,
-    max(30L, as.integer(ceiling(800 / epoch_length)))
+  expect_equal(
+    fit_sa$sto_fit$burn_iterations,
+    8L * as.integer(ceiling(1 / fit_sa$sto_fit$eta0))
   )
+  expect_true(fit_sa$sto_fit$batch_means$stopped)
+  expect_true(fit_sa$sto_fit$batch_means$batches >= 4L)
+  expect_true(fit_sa$sto_fit$batch_means$batch_size >= 1L)
+  expect_true(fit_sa$sto_fit$batch_means$ratio <= fit_sa$control$tol)
+
+  fit_tight <- lavaan.pl:::fit_lavaanpl(
+    data,
+    model,
+    control = lavaanpl_control("SA", tol = 0.4)
+  )
+  expect_true(fit_tight$sto_fit$averaged >= fit_sa$sto_fit$averaged)
+
   fit_diag <- lavaan.pl:::fit_lavaanpl(
     data,
     model,
-    control = lavaanpl_control("SA", sqn_memory = 0, average_epochs = 4)
+    control = lavaanpl_control("SA", sqn_memory = 0, average_iterations = 200)
   )
   expect_true(fit_diag$sto_fit$gain %in% c("block_fisher", "diagonal_fisher"))
   expect_identical(fit_diag$sto_fit$sqn_pairs, 0L)
+  expect_identical(fit_diag$sto_fit$pinned_pairs, 0L)
+
+  fit_lsat_m0 <- pmlcfa(
+    "f =~ y1 + y2 + y3 + y4 + y5",
+    LSAT,
+    std.lv = FALSE,
+    control = lavaanpl_control("SA", sqn_memory = 0)
+  )
+  expect_true(lavaan::lavInspect(fit_lsat_m0, "converged"))
+
   fit_capped <- lavaan.pl:::fit_lavaanpl(
     data,
     model,
-    control = lavaanpl_control("SA", burn_epochs = 4, average_epochs = 3)
+    control = lavaanpl_control("SA", burn_iterations = 80, average_iterations = 60)
   )
-  expect_identical(fit_capped$sto_fit$burn_epochs, 4L)
-  expect_identical(fit_capped$sto_fit$average_epochs, 3L)
+  expect_identical(fit_capped$sto_fit$burn_iterations, 80L)
+  expect_identical(fit_capped$sto_fit$averaged, 60L)
+  expect_true(fit_capped$sto_fit$batch_means$fixed)
 })
 
 #### SA is reproducible with a fixed seed and changes with another seed ####
@@ -115,20 +137,30 @@ local({
   ))
 })
 
-#### A fixed averaged phase lasts average_epochs epochs ####
+#### A fixed averaged phase lasts average_iterations iterations, and hitting the cap warns ####
 local({
   expect_equal(epoch_length, ceiling(fit_sa$data$pairs / 16))
   fit_fixed <- lavaan.pl:::fit_lavaanpl(
     data,
     model,
-    control = lavaanpl_control("SA", average_epochs = 5)
+    control = lavaanpl_control("SA", average_iterations = 250)
   )
-  expect_equal(fit_fixed$sto_fit$averaged, 5L * epoch_length)
+  expect_equal(fit_fixed$sto_fit$averaged, 250L)
   expect_equal(
     fit_fixed$sto_fit$iterations,
-    (fit_fixed$sto_fit$burn_epochs + 5L) * epoch_length
+    fit_fixed$sto_fit$burn_iterations + 250L
   )
   expect_equal(tail(fit_fixed$sto_fit$path$phase, 1), 3)
+
+  expect_warning(
+    fit_cap <- lavaan.pl:::fit_lavaanpl(
+      data,
+      model,
+      control = lavaanpl_control("SA", tol = 1e-6, burn_iterations = 100)
+    ),
+    "iteration cap"
+  )
+  expect_true(fit_cap$sto_fit$batch_means$capped)
 })
 
 #### The optimisation noise is the pair-selection covariance over the averaged iterations ####
@@ -175,7 +207,7 @@ local({
     model_two_groups,
     control = lavaanpl_control("QN")
   )$parameter_vector
-  trace_ratio <- function(average_epochs) {
+  trace_ratio <- function(average_iterations) {
     fits <- lapply(1:10, function(seed) {
       suppressWarnings(lavaan.pl:::fit_lavaanpl(
         data_two_groups,
@@ -183,7 +215,7 @@ local({
         control = lavaanpl_control(
           "SA",
           seed = seed,
-          average_epochs = average_epochs
+          average_iterations = average_iterations
         )
       ))
     })
@@ -192,10 +224,14 @@ local({
       function(fit) fit$parameter_vector - optimum,
       numeric(length(optimum))
     ))
-    sum(colMeans(deviations^2)) /
-      sum(diag(lavaan.pl:::compute_var(fits[[1]])$noise))
+    mean_noise <- mean(vapply(
+      fits,
+      function(fit) sum(diag(lavaan.pl:::compute_var(fit)$noise)),
+      numeric(1)
+    ))
+    sum(colMeans(deviations^2)) / mean_noise
   }
-  long <- trace_ratio(20)
+  long <- trace_ratio(2000L)
   expect_true(long > 0.6 && long < 1.5)
   expect_true(trace_ratio(NULL) < 1.5)
 })
@@ -273,7 +309,7 @@ local({
   }
 })
 
-#### Two groups are within one standard error ####
+#### Two groups with mixed delta and theta parameterisations are within one standard error ####
 local({
   data_two_groups <- lavaan.pl:::lavaanpl_data(
     items,
@@ -333,12 +369,15 @@ local({
 
 #### Starting values outside the parameter space are rejected ####
 local({
+  first_lambda <- which(
+    lavaan.pl:::parameter_blocks(model, sum(data$cat - 1)) == "lambda"
+  )[1L]
   expect_error(
     lavaan.pl:::fit_lavaanpl(
       data,
       model,
       control = lavaanpl_control("SA"),
-      start = replace(fit_pml$parameter_vector, 121, 5)
+      start = replace(fit_pml$parameter_vector, first_lambda, 5)
     ),
     "outside the parameter space"
   )
@@ -501,7 +540,34 @@ local({
   )
 })
 
-#### The maximum epochs of each phase are respected ####
+#### Multi-group metric invariance with marker scaling uses projected blocks and pooled scale pairs ####
+local({
+  mg_dat <- as.data.frame(LSAT)
+  mg_dat$g <- rep(1:2, length.out = nrow(mg_dat))
+  fit_mg_sa <- pmlcfa(
+    "f =~ y1 + y2 + y3 + y4 + y5",
+    mg_dat,
+    group = "g",
+    group.equal = "loadings",
+    std.lv = FALSE,
+    control = lavaanpl_control("SA")
+  )
+  fit_mg_qn <- pmlcfa(
+    "f =~ y1 + y2 + y3 + y4 + y5",
+    mg_dat,
+    group = "g",
+    group.equal = "loadings",
+    std.lv = FALSE,
+    control = lavaanpl_control("QN")
+  )
+  int_sa <- get_lavaanpl_internal(fit_mg_sa)
+  int_qn <- get_lavaanpl_internal(fit_mg_qn)
+  expect_true(int_sa$sto_fit$converged)
+  expect_true(int_sa$sto_fit$pinned_pairs >= 1L)
+  expect_true(distance_in_se(int_sa, int_qn) < 1)
+})
+
+#### The fixed iteration lengths of each phase are respected ####
 local({
   small <- lavaan.pl:::lavaanpl_data(items[, 1:6])
   model_small <- lavaan.pl:::lavaanpl_model(build_constr_mat(6, 1, "simple"))
@@ -521,15 +587,15 @@ local({
   )
   expect_equal(fit_default$sto_fit$pairs_per_iteration, 15)
   expect_equal(fit_default$sto_fit$epoch_length, 1)
-  expect_true(fit_default$sto_fit$burn_epochs <= 150)
+  expect_equal(fit_default$sto_fit$burn_iterations, 40L)
   fit_capped <- suppressWarnings(lavaan.pl:::fit_lavaanpl(
     small,
     model_small,
-    control = lavaanpl_control("SA", burn_epochs = 2, average_epochs = 2),
+    control = lavaanpl_control("SA", burn_iterations = 20, average_iterations = 20),
     start = start
   ))
-  expect_equal(fit_capped$sto_fit$burn_epochs, 2)
-  expect_equal(sum(fit_capped$sto_fit$path$phase == 3), 2)
+  expect_equal(fit_capped$sto_fit$burn_iterations, 20L)
+  expect_equal(fit_capped$sto_fit$averaged, 20L)
   fit_small <- lavaan.pl:::fit_lavaanpl(
     small,
     model_small,
@@ -544,8 +610,8 @@ local({
       FALSE
     ))
   }
-  burn_capped <- burn(lavaanpl_control("SA-QN", burn_epochs = 2), start)
-  expect_equal(burn_capped$burn_epochs, 2)
+  burn_capped <- burn(lavaanpl_control("SA-QN", burn_iterations = 20), start)
+  expect_equal(burn_capped$burn_iterations, 20L)
   expect_true(burn_capped$fisher_computed)
   expect_identical(burn_capped$gain, "fisher")
   expect_equal(sum(burn_capped$path$phase == 3), 0)
@@ -675,7 +741,7 @@ local({
     suppressWarnings(lavaan.pl:::fit_lavaanpl(
       data_misfit,
       lavaan.pl:::lavaanpl_model(structure_many),
-      control = lavaanpl_control("SA", seed = seed, average_epochs = 2)
+      control = lavaanpl_control("SA", seed = seed, average_iterations = 100)
     ))
   })
   for (fit in fits) {
@@ -719,8 +785,8 @@ local({
       control = lavaanpl_control(
         "SA",
         alpha = 1e-4,
-        burn_epochs = 1,
-        average_epochs = 1
+        burn_iterations = 5,
+        average_iterations = 5
       ),
       start = far
     ),
@@ -761,7 +827,10 @@ local({
     FALSE
   )
   expect_equal(dim(burn$invh), rep(length(fit_saqn$parameter_vector), 2))
-  expect_identical(burn$burn_epochs, 10L)
+  expect_equal(
+    burn$burn_iterations,
+    8L * as.integer(ceiling(1 / burn$eta0))
+  )
   fit_flat <- lavaan.pl:::fit_lavaanpl(
     data,
     model,
@@ -777,7 +846,7 @@ local({
         fit_saqn$init,
         fit_saqn,
         fit_saqn$lincon,
-        lavaanpl_control("SA", average_epochs = 1),
+        lavaanpl_control("SA", average_iterations = 20),
         FALSE
       )$invh
     ),
@@ -814,7 +883,7 @@ local({
   fit_opt <- lavaan.pl:::fit_lavaanpl(
     data,
     model,
-    control = lavaanpl_control("SA-QN", burn_epochs = 2),
+    control = lavaanpl_control("SA-QN", burn_iterations = 40),
     start = fit_pml$parameter_vector
   )
   expect_equal(fit_opt$num_fit$path$parameter_vector[[1]], fit_opt$init)
@@ -852,7 +921,11 @@ local({
   expect_equal(logl(fit_three), max(vapply(runs, logl, numeric(1))))
   expect_equal(
     fit_three$parameter_vector,
-    runs[[which.max(vapply(runs, logl, numeric(1)))]]$parameter_vector
+    runs[[which.min(vapply(
+      runs,
+      function(r) r$num_fit$value,
+      numeric(1)
+    ))]]$parameter_vector
   )
   expect_identical(length(runs[[1]]$sto_fit$logl_by_start), 1L)
 })
@@ -863,8 +936,111 @@ local({
     lavaan.pl:::fit_lavaanpl(
       data,
       model,
-      control = lavaanpl_control("SA", average_epochs = 0)
+      control = lavaanpl_control("SA", average_iterations = 0)
     ),
-    "average_epochs"
+    "average_iterations"
   )
+})
+
+#### Fixed-loading (Rasch) models count item-level parameter support p - 1 ####
+local({
+  rasch_dat <- as.data.frame(LSAT)
+  fit_rasch_sa <- pmlcfa(
+    "f =~ 1*y1 + 1*y2 + 1*y3 + 1*y4 + 1*y5",
+    rasch_dat,
+    std.lv = FALSE,
+    control = lavaanpl_control("SA")
+  )
+  int_rasch <- get_lavaanpl_internal(fit_rasch_sa)
+  expect_identical(int_rasch$sto_fit$min_support, 4L)
+  expect_true(int_rasch$sto_fit$converged)
+})
+
+#### SA invariants from sa-note.qmd: 3 phases, compact diagonal, doubling, full-pair check, threads, update ####
+local({
+  st <- fit_sa$sto_fit
+  w <- as.integer(ceiling(1 / st$eta0))
+  expect_equal(
+    st$eta0,
+    0.2 * min(1, st$pairs_per_iteration * st$min_support / data$pairs),
+    tolerance = 1e-12
+  )
+  expect_identical(st$warmup_iterations, 4L * w)
+  expect_identical(st$sqn_iterations, 4L * w)
+  expect_identical(st$burn_iterations, 8L * w)
+  expect_true(st$sqn_accepted + st$sqn_skipped <= 4L)
+  expect_true(all(c(0L, 1L, 2L, 3L) %in% st$path$phase))
+
+  # Batch-means power-of-two sizing
+  bm <- st$batch_means
+  expect_true(bm$stopped)
+  expect_true(st$averaged >= 16L * w)
+  mult <- bm$batch_size / (4L * w)
+  expect_true(mult >= 1 && abs(log2(mult) - round(log2(mult))) < 1e-12)
+
+  # Compact L-BFGS diagonal matches dense inverse diagonal exactly (std.lv = TRUE and marker)
+  burn_nf <- lavaan.pl:::run_sa(
+    fit_sa$init,
+    fit_sa,
+    fit_sa$lincon,
+    lavaanpl_control("SA-QN", full_fisher = FALSE),
+    FALSE
+  )
+  expect_equal(
+    burn_nf$naive_se,
+    sqrt(diag(burn_nf$invh) / data$n),
+    tolerance = 1e-10
+  )
+
+  # FIFO eviction with small sqn_memory and long burn_iterations
+  burn_evict <- lavaan.pl:::run_sa(
+    fit_sa$init,
+    fit_sa,
+    fit_sa$lincon,
+    lavaanpl_control("SA-QN", burn_iterations = 20L * w, sqn_memory = 2L, full_fisher = FALSE),
+    FALSE
+  )
+  expect_true(burn_evict$sqn_pairs <= 2L)
+  expect_true(burn_evict$sqn_accepted > 2L)
+
+  # Multi-threaded SA matches single-threaded SA deterministically
+  fit_sa_2c <- lavaan.pl:::fit_lavaanpl(
+    data,
+    model,
+    control = lavaanpl_control("SA"),
+    ncores = 2
+  )
+  expect_equal(fit_sa_2c$parameter_vector, fit_sa$parameter_vector, tolerance = 1e-12)
+
+  # Full-pair SA (LSAT) biased check warns cleanly without contradictory z vs threshold
+  lsat_tpl <- lavaan::cfa("eta =~ y1 + y2 + y3 + y4 + y5", LSAT, std.lv = TRUE, estimator = "PML", do.fit = FALSE)
+  lsat_bad <- lavaan::coef(lsat_tpl)
+  lsat_bad[grepl("\\|", names(lsat_bad))] <- lsat_bad[grepl("\\|", names(lsat_bad))] + 0.25
+  expect_warning(
+    fit_lsat_bad <- pmlcfa(
+      "eta =~ y1 + y2 + y3 + y4 + y5",
+      LSAT,
+      std.lv = TRUE,
+      test = "none",
+      start = lsat_bad,
+      control = lavaanpl_control("SA", alpha = 1e-4, burn_iterations = 4, average_iterations = 4)
+    ),
+    "pair-sampling noise"
+  )
+  expect_false(lavaan::lavInspect(fit_lsat_bad, "converged"))
+
+  # SA with computevar_numderiv = TRUE and update()
+  fit_lsat_nd <- pmlcfa(
+    "eta =~ y1 + y2 + y3 + y4 + y5",
+    LSAT,
+    std.lv = TRUE,
+    estimator.args = list(ncores = 1, computevar_numderiv = TRUE),
+    control = lavaanpl_control("SA")
+  )
+  expect_true(lavaan::lavInspect(fit_lsat_nd, "converged"))
+  fit_lsat_upd <- stats::update(
+    fit_lsat_nd,
+    control = lavaanpl_control("SA", decay = 0.7)
+  )
+  expect_true(lavaan::lavInspect(fit_lsat_upd, "converged"))
 })

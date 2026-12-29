@@ -52,8 +52,17 @@ engine_inspect_matrix <- function(object, what, add_labels, add_class) {
   } else {
     P <- lavaan_jacobian_pullback(state)
     if (is.null(P)) return(NULL)
-    vars <- compute_var(state)
-    mat <- crossprod(P, (if (first_order) vars$J_full else vars$H_full) %*% P)
+    vars <- tryCatch(compute_var(state), lavaanpl_not_pd = function(e) NULL)
+    if (!is.null(vars)) {
+      full_mat <- if (first_order) vars$J_full else vars$H_full
+    } else {
+      hj <- with_rcpp_threads(
+        state$cores,
+        eval_sandwich(state$parameter_vector, state, sa = FALSE)
+      )
+      full_mat <- if (first_order) hj$J else hj$H
+    }
+    mat <- crossprod(P, full_mat %*% P)
     if (key == "hessian") mat <- mat * state$data$n
   }
   mat <- 0.5 * (mat + t(mat))
@@ -103,7 +112,7 @@ lavInspect.lavaan.pl <- function(
 ) {
   engine_inspect_matrix(object, what, add_labels, add_class) %||%
     lavaan::lavInspect(
-      as(object, "lavaan"),
+      as_lavaan_synced(object),
       what = what,
       add_labels = add_labels,
       add_class = add_class,
@@ -122,7 +131,7 @@ lavTech.lavaan.pl <- function(
 ) {
   engine_inspect_matrix(object, what, add_labels, add_class) %||%
     lavaan::lavTech(
-      as(object, "lavaan"),
+      as_lavaan_synced(object),
       what = what,
       add_labels = add_labels,
       add_class = add_class,
@@ -134,5 +143,5 @@ lavTech.lavaan.pl <- function(
 #' @exportS3Method lavaan::inspect
 inspect.lavaan.pl <- function(object, what = "free", ...) {
   engine_inspect_matrix(object, what, TRUE, TRUE) %||%
-    lavaan::inspect(as(object, "lavaan"), what = what, ...)
+    lavaan::inspect(as_lavaan_synced(object), what = what, ...)
 }

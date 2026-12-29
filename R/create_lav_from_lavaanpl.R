@@ -29,7 +29,19 @@ create_lav_from_lavaanpl <- function(
     vcov_mat <- switch(
       se_type,
       standard = delta %*% inv_h %*% t(delta) / fit$data$n,
-      first.order = delta %*% solve(vars$J) %*% t(delta) / fit$data$n,
+      first.order = {
+        inv_j <- tryCatch(
+          solve(vars$J),
+          error = function(e) {
+            cli_abort(
+              "First-order information matrix J is singular.",
+              class = "lavaanpl_not_pd",
+              call = NULL
+            )
+          }
+        )
+        delta %*% inv_j %*% t(delta) / fit$data$n
+      },
       delta %*% inv_h %*% vars$J %*% inv_h %*% t(delta) / fit$data$n
     )
     attr(vcov_mat, "E.inv") <- delta %*% inv_h %*% t(delta)
@@ -121,15 +133,15 @@ create_lav_from_lavaanpl <- function(
     fit$vars <- compute_var(fit)
   }
 
-  if (!is.null(vcov_mat)) {
+  if (is.null(vcov_mat) && se_type %in% c("none", "bootstrap")) {
+    out@Options$se <- se_type
+  } else {
     out <- populate_lavaan_se(
       out,
-      vcov_mat = vcov_mat,
+      vcov_mat = vcov_mat %||% matrix(as.numeric(NA), length(x), length(x)),
       se_type = se_type,
       information = out@Options$information[1L]
     )
-  } else {
-    out@Options$se <- se_type
   }
 
   if (needs_test) {

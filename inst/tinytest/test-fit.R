@@ -75,7 +75,7 @@ local({
     one_factor,
     control = lavaanpl_control(
       "SA",
-      average_epochs = 1,
+      average_iterations = 20,
       pairs_per_iteration = 2
     )
   )

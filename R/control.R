@@ -3,17 +3,18 @@
 #' Configure optimization controls for `"QN"`, `"SA-QN"`, or `"SA"`.
 #'
 #' - `"QN"` (default) runs [ucminf::ucminf()] directly from starting values.
-#' - `"SA-QN"` (experimental) runs the SQN burn-in of `"SA"`, and refines to exact optimality with [ucminf::ucminf()].
-#' - `"SA"` (experimental) runs the SQN burn-in followed by a Polyak-Ruppert averaging.
+#' - `"SA-QN"` (experimental) runs the burn-in phases of `"SA"` (warm-up and SQN), then refines to exact optimality with [ucminf::ucminf()].
+#' - `"SA"` (experimental) runs warm-up and SQN burn-in, then frozen-gain Polyak-Ruppert averaging with batch-means stopping.
 #'
 #' @param method Estimation method: `"QN"`, `"SA-QN"`, or `"SA"`.
 #' @param ... Method-specific control options.
 #'   For `"QN"`: `grtol`, `xtol`, `stepmax`, `maxeval`.
-#'   For `"SA"`: `pairs_per_iteration`, `alpha`, `burn_epochs`, `sqn_memory`,
-#'   `average_epochs`, `decay`, `seed`.
-#'   For `"SA-QN"`: `pairs_per_iteration`, `alpha`, `burn_epochs`, `sqn_memory`, `fisher_damping`,
-#'   `full_fisher` (`FALSE` starts QN from the burn-in gain instead of the full Fisher inverse),
-#'   `seed`, `nstarts`, plus the `"QN"` options.
+#'   For `"SA"`: `pairs_per_iteration`, `alpha`, `burn_iterations`,
+#'   `average_iterations`, `tol`, `sqn_memory`, `decay`, `seed`.
+#'   For `"SA-QN"`: `pairs_per_iteration`, `alpha`, `burn_iterations`,
+#'   `sqn_memory`, `fisher_damping`, `full_fisher` (`FALSE` starts QN from the
+#'   burn-in gain instead of the full Fisher inverse), `seed`, `nstarts`, plus
+#'   the `"QN"` options.
 #' @return A control object to be passed to [lavaan.pl()] via `control`.
 #' @seealso [lavaan.pl()], [lavaanpl_diagnostics()], [ucminf::ucminf()]
 #' @examples
@@ -46,9 +47,9 @@ set_qn_control <- function(
   check_control(is_finite_scalar(xtol) && xtol > 0, "xtol", positive)
   check_control(is_finite_scalar(stepmax) && stepmax > 0, "stepmax", positive)
   check_control(
-    is_finite_scalar(maxeval) && maxeval >= 1,
+    is_int_scalar(maxeval, min = 1L),
     "maxeval",
-    "a finite number >= 1"
+    "a positive integer"
   )
   out <- list(
     grtol = grtol,
@@ -61,61 +62,93 @@ set_qn_control <- function(
 }
 
 #' @noRd
-set_sa_control <- function(
-  pairs_per_iteration = 16,
-  alpha = 0.5,
-  burn_epochs = NULL,
-  sqn_memory = 15,
-  average_epochs = NULL,
-  decay = 0.501,
-  seed = 123
+validate_burnin_control <- function(
+  pairs_per_iteration,
+  alpha,
+  burn_iterations,
+  sqn_memory,
+  seed
 ) {
   check_control(
-    is_finite_scalar(pairs_per_iteration) && pairs_per_iteration >= 1,
+    is_int_scalar(pairs_per_iteration, min = 1L),
     "pairs_per_iteration",
-    "a finite number >= 1"
+    "a positive integer"
   )
   check_control(
-    is_finite_scalar(alpha) && alpha > 0,
+    is_finite_scalar(alpha) && alpha > 0 && alpha < 1,
     "alpha",
-    "a positive finite number"
+    "strictly between 0 and 1"
   )
   check_control(
-    is.null(burn_epochs) || (is_finite_scalar(burn_epochs) && burn_epochs >= 1),
-    "burn_epochs",
-    "NULL or a finite number >= 1"
+    is.null(burn_iterations) || is_int_scalar(burn_iterations, min = 1L),
+    "burn_iterations",
+    "NULL or a positive integer"
   )
   check_control(
-    is_finite_scalar(sqn_memory) &&
-      sqn_memory >= 0 &&
-      sqn_memory == round(sqn_memory),
+    is_int_scalar(sqn_memory, min = 0L),
     "sqn_memory",
     "a non-negative integer"
   )
   check_control(
-    is.null(average_epochs) ||
-      (is_finite_scalar(average_epochs) && average_epochs >= 1),
-    "average_epochs",
-    "NULL or a finite number >= 1"
+    is_int_scalar(seed, min = 0L),
+    "seed",
+    "a non-negative integer"
+  )
+  list(
+    pairs_per_iteration = as.integer(pairs_per_iteration),
+    alpha = alpha,
+    burn_iterations = if (!is.null(burn_iterations)) {
+      as.integer(burn_iterations)
+    },
+    sqn_memory = as.integer(sqn_memory),
+    seed = as.integer(seed)
+  )
+}
+
+#' @noRd
+set_sa_control <- function(
+  pairs_per_iteration = 16,
+  alpha = 0.2,
+  burn_iterations = NULL,
+  average_iterations = NULL,
+  tol = 0.75,
+  sqn_memory = 10,
+  decay = 0.51,
+  seed = 123
+) {
+  burn <- validate_burnin_control(
+    pairs_per_iteration = pairs_per_iteration,
+    alpha = alpha,
+    burn_iterations = burn_iterations,
+    sqn_memory = sqn_memory,
+    seed = seed
+  )
+  check_control(
+    is.null(average_iterations) || is_int_scalar(average_iterations, min = 1L),
+    "average_iterations",
+    "NULL or a positive integer"
+  )
+  check_control(
+    is_finite_scalar(tol) && tol > 0,
+    "tol",
+    "a positive finite number"
   )
   check_control(
     is_finite_scalar(decay) && decay > 0.5 && decay < 1,
     "decay",
     "strictly between 0.5 and 1"
   )
-  check_control(
-    is_finite_scalar(seed) && seed >= 0,
-    "seed",
-    "a non-negative finite number"
-  )
   out <- list(
-    pairs_per_iteration = as.integer(pairs_per_iteration),
-    alpha = alpha,
-    burn_epochs = if (!is.null(burn_epochs)) as.integer(burn_epochs),
-    sqn_memory = as.integer(sqn_memory),
-    average_epochs = if (!is.null(average_epochs)) as.integer(average_epochs),
+    pairs_per_iteration = burn$pairs_per_iteration,
+    alpha = burn$alpha,
+    burn_iterations = burn$burn_iterations,
+    average_iterations = if (!is.null(average_iterations)) {
+      as.integer(average_iterations)
+    },
+    tol = tol,
+    sqn_memory = burn$sqn_memory,
     decay = decay,
-    seed = as.integer(seed)
+    seed = burn$seed
   )
   class(out) <- "lavaanpl_sa_control"
   out
@@ -124,9 +157,9 @@ set_sa_control <- function(
 #' @noRd
 set_saqn_control <- function(
   pairs_per_iteration = 16,
-  alpha = 0.5,
-  burn_epochs = NULL,
-  sqn_memory = 15,
+  alpha = 0.2,
+  burn_iterations = NULL,
+  sqn_memory = 10,
   fisher_damping = 1e-4,
   full_fisher = TRUE,
   seed = 123,
@@ -136,29 +169,28 @@ set_saqn_control <- function(
   stepmax = 1,
   maxeval = 500
 ) {
+  burn <- validate_burnin_control(
+    pairs_per_iteration = pairs_per_iteration,
+    alpha = alpha,
+    burn_iterations = burn_iterations,
+    sqn_memory = sqn_memory,
+    seed = seed
+  )
   check_control(
     is_finite_scalar(fisher_damping) && fisher_damping > 0,
     "fisher_damping",
     "a positive finite number"
   )
   check_control(
-    is_finite_scalar(nstarts) && nstarts >= 1,
+    is_int_scalar(nstarts, min = 1L),
     "nstarts",
-    "a finite number >= 1"
+    "a positive integer"
   )
   check_control(
     isTRUE(full_fisher) || isFALSE(full_fisher),
     "full_fisher",
     "TRUE or FALSE"
   )
-  burn <- set_sa_control(
-    pairs_per_iteration = pairs_per_iteration,
-    alpha = alpha,
-    burn_epochs = burn_epochs,
-    sqn_memory = sqn_memory,
-    seed = seed
-  )
-  burn$average_epochs <- 0L
   out <- c(
     burn,
     list(fisher_damping = fisher_damping, full_fisher = full_fisher),

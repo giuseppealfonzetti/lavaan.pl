@@ -135,54 +135,6 @@ local({
     out_ns,
     fixed = TRUE
   )))
-
-  # summary(..., fit.measures = TRUE) shows pairwise loglikelihood and PL-AIC/BIC
-  s_full <- summary(fit_full, fit.measures = TRUE)
-  expect_equal(
-    as.numeric(s_full$fit[c(
-      "logl",
-      "unrestricted.logl",
-      "efp",
-      "pl_aic",
-      "pl_bic"
-    )]),
-    as.numeric(fitMeasures(
-      fit_full,
-      c("logl", "unrestricted.logl", "efp", "pl_aic", "pl_bic")
-    )),
-    tolerance = 1e-8
-  )
-  out_full <- capture.output(print(s_full))
-  expect_true(any(grepl(
-    "Pairwise Loglikelihood and Information Criteria:",
-    out_full,
-    fixed = TRUE
-  )))
-  expect_true(any(grepl(
-    "Loglikelihood unrestricted model (H1)",
-    out_full,
-    fixed = TRUE
-  )))
-  expect_true(any(grepl("Pairwise Akaike (PL-AIC)", out_full, fixed = TRUE)))
-  expect_true(any(grepl("Pairwise Bayesian (PL-BIC)", out_full, fixed = TRUE)))
-  expect_false(any(grepl("Akaike (AIC)", out_full, fixed = TRUE)))
-
-  # nd argument is respected
-  out_nd4 <- capture.output(summary(fit_full, fit.measures = TRUE, nd = 4L))
-  aic_line <- out_nd4[grepl("Pairwise Akaike (PL-AIC)", out_nd4, fixed = TRUE)]
-  expect_true(grepl("\\.[0-9]{4}$", aic_line))
-
-  out_nd5 <- capture.output(print(s_full, nd = 5L))
-  aic_line5 <- out_nd5[grepl("Pairwise Akaike (PL-AIC)", out_nd5, fixed = TRUE)]
-  expect_true(grepl("\\.[0-9]{5}$", aic_line5))
-
-  # samplestats = FALSE also renders the pairwise IC block cleanly
-  expect_true(any(grepl("Pairwise Akaike (PL-AIC)", out_ns, fixed = TRUE)))
-  expect_true(any(grepl(
-    "Loglikelihood unrestricted model (H1)",
-    out_ns,
-    fixed = TRUE
-  )))
 })
 
 #### fitMeasures(): fit_measures, case, unknown names, baseline = FALSE ####

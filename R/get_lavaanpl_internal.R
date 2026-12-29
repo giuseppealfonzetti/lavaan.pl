@@ -62,3 +62,26 @@ require_fitted <- function(object, fn) {
     )
   }
 }
+
+# Return the latest SA state, preferring lazy cached checks.
+# @param fit Internal fit list.
+current_sto_fit <- function(fit) {
+  fit$cache$sto_fit %||% fit$sto_fit
+}
+
+# Coerce to `lavaan` with cached SA convergence and optional method synced.
+# @param object A `lavaan.pl` object.
+# @param show_method Set `optim.method` for display in `show()` and `summary()`.
+as_lavaan_synced <- function(object, show_method = FALSE) {
+  internal <- get_lavaanpl_internal(object)
+  lav <- as(object, "lavaan")
+  if (show_method) {
+    lav@Options$optim.method <- internal$method
+  }
+  if (!is.null(internal$cache$sto_fit)) {
+    conv <- isTRUE(internal$cache$sto_fit$converged)
+    lav@optim$converged <- conv
+    lav@Fit@converged <- conv
+  }
+  lav
+}

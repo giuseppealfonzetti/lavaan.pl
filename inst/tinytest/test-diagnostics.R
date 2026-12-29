@@ -53,13 +53,21 @@ local({
     expect_stdout(print(d), "converged")
   }
   sa <- lavaanpl_diagnostics(fit_lavaan)
-  expect_equal(sa$phases$phase, c("Burn-in", "Averaged"))
+  expect_equal(sa$phases$phase, c("Burn-in (warm-up)", "Burn-in (SQN)", "Averaging"))
+  expect_equal(
+    sum(sa$phases$passes),
+    fit_lavaan@external$lavaanpl_internal$sto_fit$total_passes,
+    tolerance = 1e-12
+  )
   expect_equal(sa$parameters$ratio, sa$parameters$noise / sa$parameters$se)
   expect_equal(
     max(sa$parameters$distance),
     fit_lavaan@external$lavaanpl_internal$sto_fit$check$distance
   )
-  expect_true("Skipped steps in the averaged phase" %in% sa$checks$check)
+  expect_true("Skipped steps in averaging" %in% sa$checks$check)
+  expect_true("Batch-means noise / naive SE" %in% sa$checks$check)
+  expect_true("SQN curvature pairs" %in% sa$checks$check)
+  expect_true("Backtracking halvings" %in% sa$checks$check)
 
   unchecked <- lavaan.pl::pmlcfa(
     syntax,
@@ -71,7 +79,11 @@ local({
   )
   expect_false(unchecked@external$lavaanpl_internal$sto_fit$check$done)
   expect_null(unchecked@external$lavaanpl_internal$vars)
-  expect_stdout(print(unchecked@external$lavaanpl_internal), "not computed")
+  out_unchecked <- utils::capture.output(print(
+    unchecked@external$lavaanpl_internal
+  ))
+  expect_true(any(grepl("not computed\\s*$", out_unchecked)))
+  expect_false(any(grepl("not computed standard errors", out_unchecked)))
   expect_equal(
     max(suppressWarnings(lavaanpl_diagnostics(unchecked))$parameters$distance),
     fit_lavaan@external$lavaanpl_internal$sto_fit$check$distance
@@ -89,10 +101,15 @@ local({
     std.lv = TRUE,
     se = "none",
     test = "none",
-    control = lavaanpl_control("SA", burn_epochs = 2, average_epochs = 2)
+    control = lavaanpl_control("SA", burn_iterations = 2, average_iterations = 2)
   )
   expect_warning(logLik(rough), "SEs from")
-  expect_silent(lavaanpl_diagnostics(rough))
+  expect_silent(d_rough <- lavaanpl_diagnostics(rough))
+  expect_equal(d_rough$phases$phase, c("Burn-in (warm-up)", "Averaging"))
+  expect_true(grepl(
+    "< 2 batches",
+    d_rough$checks$value[d_rough$checks$check == "Batch-means noise / naive SE"]
+  ))
   expect_silent(logLik(rough))
   qn_none <- lavaan.pl::pmlcfa(
     syntax,
@@ -106,13 +123,25 @@ local({
   expect_false(is.null(qn_none@external$lavaanpl_internal$cache$vars))
 
   saqn <- lavaanpl_diagnostics(fit_saqn)
-  expect_equal(saqn$phases$phase, c("Burn-in", "Fisher", "QN"))
+  expect_equal(saqn$phases$phase, c("Burn-in (warm-up)", "Burn-in (SQN)", "Fisher", "QN"))
   expect_null(saqn$parameters$noise)
+
+  fit_saqn_nf <- lavaan.pl::pmlcfa(
+    syntax,
+    frame,
+    std.lv = TRUE,
+    control = lavaanpl_control("SA-QN", full_fisher = FALSE, nstarts = 2)
+  )
+  saqn_nf <- lavaanpl_diagnostics(fit_saqn_nf)
+  expect_equal(saqn_nf$phases$phase, c("Burn-in (warm-up)", "Burn-in (SQN)", "QN"))
+  expect_true(
+    "Pairwise log-likelihood spread across starts" %in% saqn_nf$checks$check
+  )
 
   qn <- lavaanpl_diagnostics(fit_qn)
   expect_equal(qn$phases$phase, "QN")
   expect_equal(
-    qn$phases$epochs,
+    qn$phases$iterations,
     fit_qn@external$lavaanpl_internal$num_fit$info[["neval"]]
   )
   expect_true(all(qn$checks$ok %in% c(TRUE, NA)))
@@ -148,7 +177,16 @@ local({
   expect_false(d$checks$ok[
     d$checks$check == "Observed information positive definite"
   ])
+  expect_true(is.na(d$checks$ok[
+    d$checks$check == "Largest coordinate one-Newton-step/standard error"
+  ]))
   expect_stdout(print(d), "NOT converged")
+  # Non-PD SA fits degrade cleanly in lavInspect(), and lavTestLRT()
+  expect_true(is.matrix(lavaan::lavInspect(saddle, "vcov")))
+  expect_true(all(is.na(lavaan::lavInspect(saddle, "vcov"))))
+  expect_true(is.matrix(lavaan::lavInspect(saddle, "information.observed")))
+  expect_error(lavTestLRT(saddle, fit_lavaan), "not positive definite")
+
   saddle_lazy <- lavaan.pl::pmlcfa(
     syntax,
     frame,
@@ -161,9 +199,14 @@ local({
   expect_warning(lavaanpl_diagnostics(saddle_lazy), "not positive definite")
   expect_silent(d <- lavaanpl_diagnostics(saddle_lazy))
   expect_false(d$converged)
+  expect_false(lavaan::lavInspect(saddle_lazy, "converged"))
   expect_false(d$checks$ok[
     d$checks$check == "Observed information positive definite"
   ])
+  expect_true(is.na(d$checks$ok[
+    d$checks$check == "Largest coordinate one-Newton-step/standard error"
+  ]))
+  expect_error(logLik(saddle_lazy), "not positive definite")
 
   short <- suppressWarnings(lavaan.pl::pmlcfa(
     syntax,
@@ -197,26 +240,39 @@ local({
 #### plot() returns the data of each view, with every phase ####
 local({
   grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off())
+  on.exit(grDevices::dev.off(), add = TRUE)
   internal <- fit_lavaan@external$lavaanpl_internal
   trace <- plot(fit_lavaan)
   expect_equal(
     nrow(trace),
-    length(internal$parameter_vector) * length(internal$sto_fit$path$iter)
+    internal$dims$npar * length(internal$sto_fit$path$iter)
   )
   expect_equal(
-    unique(trace$epoch),
-    internal$sto_fit$path$iter / internal$sto_fit$epoch_length
+    unique(trace$passes),
+    internal$sto_fit$path$iter *
+      internal$sto_fit$pairs_per_iteration /
+      internal$data$pairs
   )
-  expect_equal(levels(droplevels(trace$phase)), c("Burn-in", "Averaged"))
+  expect_equal(
+    levels(droplevels(trace$phase)),
+    c("Burn-in (warm-up)", "Burn-in (SQN)", "Averaging")
+  )
   expect_equal(
     unique(plot(fit_lavaan, "trace", blocks = "lambda")$block),
     "lambda"
   )
+  expect_error(
+    plot(fit_lavaan, "trace", blocks = "nonexistent"),
+    "No parameters match"
+  )
   objective <- plot(fit_lavaan, "objective")
   expect_true(all(is.finite(objective$objective)))
   expect_equal(nrow(objective), length(internal$sto_fit$path$iter))
-  expect_true("Averaged" %in% objective$phase)
+  expect_true("Averaging" %in% objective$phase)
+  expect_warning(
+    plot(fit_lavaan, "objective", blocks = "lambda"),
+    "ignored"
+  )
   expect_equal(
     tail(objective$objective, 1),
     -lavaan.pl:::cpp_pl(
@@ -227,18 +283,38 @@ local({
       internal$data$n
   )
   expect_equal(nrow(plot(fit_lavaan, "noise")), internal$dims$npar)
+  expect_equal(
+    unique(plot(fit_lavaan, "noise", blocks = "lambda")$block),
+    "lambda"
+  )
+
+  # Full-pair SA (LSAT, pairs = 10 <= 16) plots zero noise cleanly
+  fit_lsat <- lavaan.pl::pmlcfa(
+    "eta =~ y1 + y2 + y3 + y4 + y5",
+    LSAT,
+    std.lv = TRUE,
+    control = lavaanpl_control("SA")
+  )
+  expect_message(
+    lsat_noise <- plot(fit_lsat, "noise"),
+    "full-pair SA"
+  )
+  expect_true(all(lsat_noise$ratio == 0))
 
   saqn <- fit_saqn@external$lavaanpl_internal
   path <- saqn$num_fit$path
   expect_equal(tail(path$parameter_vector, 1)[[1]], saqn$parameter_vector)
   expect_true(all(diff(path$nll) < 0))
   trace <- plot(fit_saqn)
-  expect_equal(levels(droplevels(trace$phase)), c("Burn-in", "QN"))
-  expect_true(all(diff(unique(trace$epoch)) > 0))
+  expect_equal(
+    levels(droplevels(trace$phase)),
+    c("Burn-in (warm-up)", "Burn-in (SQN)", "QN")
+  )
+  expect_true(all(diff(unique(trace$passes)) > 0))
   expect_true(all(is.finite(plot(fit_saqn, "objective")$objective)))
   expect_error(
     plot(fit_saqn, "noise"),
-    "not fitted by stochastic approximation"
+    "only available for"
   )
 
   qn <- fit_qn@external$lavaanpl_internal
@@ -249,7 +325,7 @@ local({
   )
   trace <- plot(fit_qn)
   expect_equal(levels(droplevels(trace$phase)), "QN")
-  expect_equal(min(trace$epoch), 0)
-  expect_error(plot(fit_qn, "noise"), "not fitted by stochastic approximation")
+  expect_equal(min(trace$passes), 0)
+  expect_error(plot(fit_qn, "noise"), "only available for")
   expect_error(plot(fit_qn, "other"))
 })

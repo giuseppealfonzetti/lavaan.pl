@@ -134,8 +134,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // cpp_sa
-Rcpp::List cpp_sa(const Eigen::Map<Eigen::VectorXd> START, const Eigen::Map<Eigen::MatrixXd> K, const Eigen::Map<Eigen::VectorXd> C, const Rcpp::List MODEL, const Rcpp::List DATA, const int PAIRS_PER_ITERATION, const double ALPHA, const int BURN_EPOCHS, const int SQN_MEMORY, const int AVERAGE_EPOCHS, const double DECAY, const bool COMPUTE_FISHER_INVERSE, const bool QN_INVERSE, const double FISHER_DAMPING, const int SEED, const bool VERBOSE);
-RcppExport SEXP _lavaan_pl_cpp_sa(SEXP STARTSEXP, SEXP KSEXP, SEXP CSEXP, SEXP MODELSEXP, SEXP DATASEXP, SEXP PAIRS_PER_ITERATIONSEXP, SEXP ALPHASEXP, SEXP BURN_EPOCHSSEXP, SEXP SQN_MEMORYSEXP, SEXP AVERAGE_EPOCHSSEXP, SEXP DECAYSEXP, SEXP COMPUTE_FISHER_INVERSESEXP, SEXP QN_INVERSESEXP, SEXP FISHER_DAMPINGSEXP, SEXP SEEDSEXP, SEXP VERBOSESEXP) {
+Rcpp::List cpp_sa(const Eigen::Map<Eigen::VectorXd> START, const Eigen::Map<Eigen::MatrixXd> K, const Eigen::Map<Eigen::VectorXd> C, const Rcpp::List MODEL, const Rcpp::List DATA, const Rcpp::List CONFIG);
+RcppExport SEXP _lavaan_pl_cpp_sa(SEXP STARTSEXP, SEXP KSEXP, SEXP CSEXP, SEXP MODELSEXP, SEXP DATASEXP, SEXP CONFIGSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -144,18 +144,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type C(CSEXP);
     Rcpp::traits::input_parameter< const Rcpp::List >::type MODEL(MODELSEXP);
     Rcpp::traits::input_parameter< const Rcpp::List >::type DATA(DATASEXP);
-    Rcpp::traits::input_parameter< const int >::type PAIRS_PER_ITERATION(PAIRS_PER_ITERATIONSEXP);
-    Rcpp::traits::input_parameter< const double >::type ALPHA(ALPHASEXP);
-    Rcpp::traits::input_parameter< const int >::type BURN_EPOCHS(BURN_EPOCHSSEXP);
-    Rcpp::traits::input_parameter< const int >::type SQN_MEMORY(SQN_MEMORYSEXP);
-    Rcpp::traits::input_parameter< const int >::type AVERAGE_EPOCHS(AVERAGE_EPOCHSSEXP);
-    Rcpp::traits::input_parameter< const double >::type DECAY(DECAYSEXP);
-    Rcpp::traits::input_parameter< const bool >::type COMPUTE_FISHER_INVERSE(COMPUTE_FISHER_INVERSESEXP);
-    Rcpp::traits::input_parameter< const bool >::type QN_INVERSE(QN_INVERSESEXP);
-    Rcpp::traits::input_parameter< const double >::type FISHER_DAMPING(FISHER_DAMPINGSEXP);
-    Rcpp::traits::input_parameter< const int >::type SEED(SEEDSEXP);
-    Rcpp::traits::input_parameter< const bool >::type VERBOSE(VERBOSESEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_sa(START, K, C, MODEL, DATA, PAIRS_PER_ITERATION, ALPHA, BURN_EPOCHS, SQN_MEMORY, AVERAGE_EPOCHS, DECAY, COMPUTE_FISHER_INVERSE, QN_INVERSE, FISHER_DAMPING, SEED, VERBOSE));
+    Rcpp::traits::input_parameter< const Rcpp::List >::type CONFIG(CONFIGSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_sa(START, K, C, MODEL, DATA, CONFIG));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -170,7 +160,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_lavaan_pl_cpp_vector_to_matrices", (DL_FUNC) &_lavaan_pl_cpp_vector_to_matrices, 3},
     {"_lavaan_pl_cpp_transform_jacobian", (DL_FUNC) &_lavaan_pl_cpp_transform_jacobian, 3},
     {"_lavaan_pl_cpp_lkj_inv", (DL_FUNC) &_lavaan_pl_cpp_lkj_inv, 1},
-    {"_lavaan_pl_cpp_sa", (DL_FUNC) &_lavaan_pl_cpp_sa, 16},
+    {"_lavaan_pl_cpp_sa", (DL_FUNC) &_lavaan_pl_cpp_sa, 6},
     {NULL, NULL, 0}
 };
 

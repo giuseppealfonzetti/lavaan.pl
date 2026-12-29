@@ -1,13 +1,10 @@
 .Rproj.user
 .Rhistory
-.Rdata
+.RData
 .httr-oauth
 .DS_Store
 .quarto
-playground.R
 docs
 inst/doc
-local/
 README__files/
 
-/.quarto/

@@ -392,11 +392,11 @@ local({
         lsat_model,
         LSAT,
         std.lv = TRUE,
-        control = lavaanpl_control("SA", average_epochs = 5)
+        control = lavaanpl_control("SA", average_iterations = 50)
       ),
       "control"
-    )$average_epochs,
-    5L
+    )$average_iterations,
+    50L
   )
   expect_identical(
     get_lavaanpl_internal(

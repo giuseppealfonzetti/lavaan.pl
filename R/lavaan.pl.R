@@ -154,15 +154,16 @@ lavaan.pl <- function(
       verbose = verbose,
       check = need_sandwich_se || !identical(lavargs$test, "none"),
       lavaan_map = spec$lavaan_map,
-      dx_tol = template@Options$optim.dx.tol
+      dx_tol = template@Options$optim.dx.tol,
+      numderiv = args$computevar_numderiv
     )
 
-    vars <- NULL
-    if (need_sandwich_se) {
-      vars <- tryCatch(
-        compute_var(fit, numderiv = args$computevar_numderiv),
-        lavaanpl_not_pd = function(e) if (fit$method == "SA") NULL else stop(e)
-      )
+    vars <- if (!need_sandwich_se) {
+      NULL
+    } else if (fit$method == "SA") {
+      fit$vars
+    } else {
+      compute_var(fit, numderiv = args$computevar_numderiv)
     }
 
     out <- create_lav_from_lavaanpl(

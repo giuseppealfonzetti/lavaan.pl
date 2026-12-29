@@ -27,8 +27,8 @@
 #' @export
 setMethod("summary", "lavaan.pl", function(object, ...) {
   dots <- list(...)
-  lav <- as(object, "lavaan")
-  lav@Options$optim.method <- get_lavaanpl_internal(object, "method")
+  internal <- get_lavaanpl_internal(object)
+  lav <- as_lavaan_synced(object, show_method = TRUE)
   if (isTRUE(dots$fit.measures) && !has_sample_stats(object)) {
     dots$fit.measures <- FALSE
     res <- do.call(lavaan::summary, c(list(lav), dots))
@@ -69,7 +69,7 @@ setMethod("summary", "lavaan.pl", function(object, ...) {
       }
     }
   }
-  attr(res, "lavaanpl_version") <- get_lavaanpl_internal(object, "version")
+  attr(res, "lavaanpl_version") <- internal$version
   attr(res, "lavaan_version") <- object@version[1L]
   attr(res, "lavaanpl_nd") <- if (!is.null(dots$nd)) as.integer(dots$nd) else 3L
   class(res) <- c("lavaan.pl.summary", class(res))

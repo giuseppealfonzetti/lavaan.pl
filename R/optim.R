@@ -13,7 +13,7 @@ fit_with_qn <- function(fit, std, verbose) {
   values <- numeric(nstarts)
   pl0 <- if (saqn) eval_pl(x0, std)$pl
   # suggest the burn-in gain for big models.
-  if (saqn && !isFALSE(control$full_fisher) && fit$dims$npar > 2000) {
+  if (saqn && control$full_fisher && fit$dims$npar > 2000) {
     cli_inform(
       c(
         "The full Fisher inverse over {fit$dims$npar} free parameters can be slow.",
@@ -24,23 +24,28 @@ fit_with_qn <- function(fit, std, verbose) {
     )
   }
 
-  # one burn-in and QN run per seed; keep the best.
+  # one burn-in and QN run per seed, keeping the best.
   for (s in seq_len(nstarts)) {
     start <- x0
+    burn_in_used <- TRUE
     qn_control <- control[c("grtol", "xtol", "stepmax", "maxeval")]
     if (saqn) {
       if (verbose) {
         cli_inform("Burn-in via pairwise stochastic approximation...")
       }
-      burn_control <- replace(control, "seed", control$seed + s - 1L)
+      seed_s <- as.numeric(control$seed) + s - 1
+      if (seed_s > .Machine$integer.max) {
+        seed_s <- seed_s %% .Machine$integer.max
+      }
+      burn_control <- replace(control, "seed", as.integer(seed_s))
       burn <- run_sa(x0, std, lc, burn_control, verbose)
       start <- burn$parameter_vector
-      # QN starts from x0 when the burn-in went uphill.
+      # QN starts from x0 (without burn-in inverse) when burn-in went uphill.
       pl_burn <- eval_pl(start, std)$pl
-      if (!is.finite(pl_burn) || pl_burn < pl0) {
+      if (!is.finite(pl_burn) || (is.finite(pl0) && pl_burn < pl0)) {
         start <- x0
-      }
-      if (length(burn$invh) > 0) {
+        burn_in_used <- FALSE
+      } else if (length(burn$invh) > 0) {
         qn_control$invhessian.lt <- burn$invh[lower.tri(
           burn$invh,
           diag = TRUE
@@ -50,20 +55,23 @@ fit_with_qn <- function(fit, std, verbose) {
     if (verbose) {
       cli_inform("Optimising with ucminf...")
     }
+    qn_start <- Sys.time()
     opt <- run_ucminf_tracked(
       start[lc$free_idx],
       qn_control,
       fit,
       std
     )
+    opt$rtime <- as.numeric(difftime(Sys.time(), qn_start, units = "secs"))
     values[s] <- opt$value
-    if (s == 1L || opt$value < fit$num_fit$value) {
+    keep <- s == 1L ||
+      (is.finite(opt$value) &&
+        (!is.finite(fit$num_fit$value) || opt$value < fit$num_fit$value))
+    if (keep) {
       fit$num_fit <- opt
       if (saqn) {
-        fit$sto_fit <- burn[setdiff(
-          names(burn),
-          c("parameter_vector", "last_iterate", "burn_in_iterate", "invh")
-        )]
+        fit$sto_fit <- burn[setdiff(names(burn), c("parameter_vector", "invh"))]
+        fit$sto_fit$burn_in_used <- burn_in_used
         fit$sto_fit$path$parameter_vector <- lapply(
           burn$path$parameter_vector,
           std$from
@@ -71,7 +79,7 @@ fit_with_qn <- function(fit, std, verbose) {
       }
     }
   }
-  # back to raw covariates; one convergence verdict.
+  # back to raw covariates and one convergence verdict.
   if (saqn) {
     fit$sto_fit$logl_by_start <- -values * fit$data$n
   }
@@ -80,7 +88,7 @@ fit_with_qn <- function(fit, std, verbose) {
   fit$num_fit$converged <- is.finite(fit$num_fit$value) &&
     isTRUE(fit$num_fit$info[["maxgradient"]] < fit$dx_tol)
 
-  # warnings: seeds that disagree, gradient not small.
+  # warn if seeds disagree or gradient is not small.
   ends <- values[is.finite(values)]
   spread <- if (length(ends) > 1L) fit$data$n * diff(range(ends)) else 0
   if (spread > 1e-3) {
@@ -169,7 +177,8 @@ run_ucminf_tracked <- function(start_free, control, fit, std) {
 # @param std Covariate standardisation from `standardise_covariates()`.
 # @param verbose Print progress messages.
 # @param check Run the convergence check now.
-fit_with_sa <- function(fit, std, verbose, check) {
+# @param numderiv Use numerical Hessian in `check_sa()`.
+fit_with_sa <- function(fit, std, verbose, check, numderiv = FALSE) {
   if (verbose) {
     cli_inform("Optimising via pairwise stochastic approximation...")
   }
@@ -180,14 +189,48 @@ fit_with_sa <- function(fit, std, verbose, check) {
     fit$control,
     verbose
   )
-  opt[c("parameter_vector", "last_iterate", "burn_in_iterate")] <- lapply(
-    opt[c("parameter_vector", "last_iterate", "burn_in_iterate")],
-    std$from
-  )
+  opt$parameter_vector <- std$from(opt$parameter_vector)
   opt$path$parameter_vector <- lapply(opt$path$parameter_vector, std$from)
   if (opt$skipped_averaging > 0) {
     cli_warn(
-      "{opt$skipped_averaging} SA iterations of the averaged phase were skipped because no feasible step was found.",
+      "{opt$skipped_averaging} SA iterations in the averaging phase were skipped because no feasible step was found.",
+      class = "lavaanpl_convergence"
+    )
+  }
+  if (isTRUE(opt$batch_means$capped)) {
+    bm <- opt$batch_means
+    if (is.na(bm$ratio) || bm$batches < 4L) {
+      detail <- "before enough batch-means batches were formed"
+      hint <- "Set {.arg average_iterations} or use {.code lavaanpl_control(\"QN\")}."
+    } else if (bm$ratio <= bm$tol) {
+      cause <- if (opt$skipped_averaging > 0) {
+        "because skipped steps prevented stopping"
+      } else {
+        "while a batch merge was pending"
+      }
+      detail <- paste0(
+        "with batch-means ratio ",
+        signif(bm$ratio, 3),
+        " <= {.arg tol} = ",
+        signif(bm$tol, 3),
+        " ",
+        cause
+      )
+      hint <- "Set {.arg average_iterations} or use {.code lavaanpl_control(\"QN\")}."
+    } else {
+      detail <- paste0(
+        "with batch-means ratio ",
+        signif(bm$ratio, 3),
+        " above {.arg tol} = ",
+        signif(bm$tol, 3)
+      )
+      hint <- "For more precision, set {.arg average_iterations} or use {.code lavaanpl_control(\"QN\")}."
+    }
+    cli_warn(
+      c(
+        paste0("SA reached the averaging iteration cap ({opt$averaged} iterations) ", detail, "."),
+        "i" = hint
+      ),
       class = "lavaanpl_convergence"
     )
   }
@@ -195,7 +238,7 @@ fit_with_sa <- function(fit, std, verbose, check) {
     all(is.finite(opt$parameter_vector))
   fit$sto_fit <- opt[setdiff(names(opt), c("parameter_vector", "invh"))]
   fit$parameter_vector <- opt$parameter_vector
-  check_sa(fit, check)
+  check_sa(fit, check, numderiv = numderiv)
 }
 
 # Call the C++ stochastic approximation routine.
@@ -206,32 +249,71 @@ fit_with_sa <- function(fit, std, verbose, check) {
 # @param verbose Print progress.
 run_sa <- function(start, obj, lincon, control, verbose) {
   saqn <- control_method(control) == "SA-QN"
-  compute_fisher <- saqn && !isFALSE(control$full_fisher)
+  cfg <- list(
+    pairs_per_iteration = control$pairs_per_iteration,
+    alpha = control$alpha,
+    burn_iterations = control$burn_iterations %||% -1L,
+    average_iterations = if (saqn) 0L else (control$average_iterations %||% -1L),
+    tol = if (saqn) 0.75 else control$tol,
+    sqn_memory = control$sqn_memory,
+    decay = if (saqn) 0.51 else control$decay,
+    qn_inverse = saqn,
+    compute_fisher_inverse = saqn && control$full_fisher,
+    fisher_damping = if (saqn) control$fisher_damping else 1e-4,
+    seed = control$seed,
+    verbose = verbose
+  )
   cpp_sa(
     START = start[lincon$free_idx],
     K = if (isTRUE(lincon$is_identity)) matrix(0, 0, 0) else lincon$K,
     C = lincon$c,
     MODEL = obj$model$models,
     DATA = obj$cpp_inputs,
-    PAIRS_PER_ITERATION = control$pairs_per_iteration,
-    ALPHA = control$alpha,
-    BURN_EPOCHS = control$burn_epochs %||% -1L,
-    SQN_MEMORY = as.integer(control$sqn_memory),
-    AVERAGE_EPOCHS = control$average_epochs %||% -1L,
-    DECAY = control$decay,
-    COMPUTE_FISHER_INVERSE = compute_fisher,
-    QN_INVERSE = saqn,
-    FISHER_DAMPING = if (saqn) control$fisher_damping else 1e-4,
-    SEED = control$seed,
-    VERBOSE = verbose
+    CONFIG = cfg
   )
+}
+
+# Emit convergence warnings for a completed SA check.
+# @param chk Check list from `check_sa()`.
+warn_sa_check <- function(chk) {
+  if (chk$biased) {
+    if (chk$noise <= 1e-12) {
+      cli_warn(
+        c(
+          "The SA estimate is {signif(chk$distance, 3)} SEs from the pairwise likelihood optimum with zero pair-sampling noise.",
+          "x" = "This reflects remaining optimisation bias.",
+          "i" = "Use more iterations, other starting values, or {.code lavaanpl_control(\"QN\")}."
+        ),
+        class = "lavaanpl_convergence"
+      )
+    } else {
+      cli_warn(
+        c(
+          "The SA estimate is {signif(chk$distance, 3)} SEs from the pairwise likelihood optimum (z = {signif(chk$z_max, 3)} vs threshold {signif(chk$z_crit, 3)}).",
+          "x" = "This is more than the optimisation noise explains.",
+          "i" = "Use other starting values or {.code lavaanpl_control(\"QN\")}."
+        ),
+        class = "lavaanpl_convergence"
+      )
+    }
+  } else if (chk$distance > 1) {
+    cli_warn(
+      c(
+        "The SA estimate is {signif(chk$distance, 3)} SEs from the pairwise likelihood optimum on its worst parameter.",
+        "i" = "This reflects optimisation noise, which sandwich standard errors account for.",
+        "i" = "For more precision, lower {.arg tol}, set {.arg average_iterations}, or use {.code lavaanpl_control(\"QN\")}; see {.fn lavaanpl_diagnostics}."
+      ),
+      class = "lavaanpl_convergence"
+    )
+  }
 }
 
 # End-of-run check of the stochastic approximation (computes observed
 # information and distance from the optimum when inference is TRUE).
 # @param fit Internal fit.
 # @param inference FALSE defers the check.
-check_sa <- function(fit, inference = TRUE) {
+# @param numderiv Use numerical Hessian in `compute_var()`.
+check_sa <- function(fit, inference = TRUE, numderiv = FALSE) {
   if (fit$method != "SA" || isTRUE(fit$sto_fit$check$done)) {
     return(fit)
   }
@@ -253,7 +335,10 @@ check_sa <- function(fit, inference = TRUE) {
   if (!inference) {
     return(fit)
   }
-  vars <- tryCatch(compute_var(fit), lavaanpl_not_pd = function(e) NULL)
+  vars <- tryCatch(
+    compute_var(fit, numderiv = numderiv),
+    lavaanpl_not_pd = function(e) NULL
+  )
   if (is.null(vars)) {
     fit$sto_fit$check[c("done", "pd")] <- list(TRUE, FALSE)
     fit$sto_fit$converged <- FALSE
@@ -269,19 +354,23 @@ check_sa <- function(fit, inference = TRUE) {
     )
     return(fit)
   }
-  # distance from the optimum against optimisation noise.
-  se <- vars$se
-  opt_se <- sqrt(pmax(vars$optimisation_noise, 0))
-  distance <- max(vars$distance)
+  # distance from the optimum against optimisation noise (on free parameters).
+  idx <- fit$lincon$free_idx
+  se <- vars$se[idx]
+  step <- vars$step[idx]
+  dist_vec <- vars$distance[idx]
+  opt_se <- sqrt(pmax(vars$optimisation_noise[idx], 0))
+  distance <- if (length(idx) > 0L) max(dist_vec) else 0
   noise <- if (any(se > 0)) max((opt_se / se)[se > 0]) else 0
   z_crit <- stats::qnorm(1 - 0.001 / (2 * max(1L, fit$dims$npar)))
-  z_max <- max(ifelse(
-    opt_se > 1e-12,
-    vars$step / opt_se,
-    ifelse(se > 0, vars$step / se, 0)
-  ))
-  biased <- (z_max > z_crit && distance > 1e-2) ||
-    (noise <= 1e-12 && distance > 1)
+  if (noise <= 1e-12) {
+    z_max <- if (distance > 1e-12) Inf else 0
+    biased <- distance > 1
+  } else {
+    z <- ifelse(opt_se > 1e-12, step / opt_se, ifelse(step > 1e-12, Inf, 0))
+    z_max <- max(z)
+    biased <- any(z > z_crit & dist_vec > 1e-2)
+  }
   fit$sto_fit$check <- list(
     done = TRUE,
     pd = TRUE,
@@ -293,24 +382,8 @@ check_sa <- function(fit, inference = TRUE) {
   )
   if (biased) {
     fit$sto_fit$converged <- FALSE
-    cli_warn(
-      c(
-        "The SA estimate is {signif(distance, 3)} SEs from the pairwise likelihood optimum (z = {signif(z_max, 3)} vs threshold {signif(z_crit, 3)}).",
-        "x" = "This is more than the optimisation noise explains.",
-        "i" = "Use other starting values or {.code lavaanpl_control(\"QN\")}."
-      ),
-      class = "lavaanpl_convergence"
-    )
-  } else if (distance > 1) {
-    cli_warn(
-      c(
-        "The SA estimate is {signif(distance, 3)} SEs from the pairwise likelihood optimum on its worst parameter.",
-        "i" = "This reflects optimisation noise, which the standard errors account for.",
-        "i" = "For more precision, increase {.arg average_epochs} or use {.code lavaanpl_control(\"QN\")}; see {.fn lavaanpl_diagnostics}."
-      ),
-      class = "lavaanpl_convergence"
-    )
   }
+  warn_sa_check(fit$sto_fit$check)
   fit$vars <- vars
   if (is.environment(fit$cache)) {
     fit$cache$sto_fit <- fit$sto_fit

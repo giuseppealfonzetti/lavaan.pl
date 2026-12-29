@@ -9,7 +9,7 @@
 \arguments{
 \item{x}{A \code{lavaan.pl} object from \code{\link[=lavaan.pl]{lavaan.pl()}}.}
 
-\item{type}{\code{"trace"}, \code{"objective"}, or \code{"noise"} (stochastic approximation only).}
+\item{type}{\code{"trace"}, \code{"objective"}, or \code{"noise"} (\code{method = "SA"} only).}
 
 \item{blocks}{lavaan model matrices to show, such as \code{"lambda"} or \code{"psi"}. If \code{NULL}, all of them.}
 
@@ -19,7 +19,7 @@
 The plotted data, invisibly. Without the \code{tinyplot} package, a warning and the data.
 }
 \description{
-Traces of the optimisation across epochs (SA) or iterations (QN), with a background band for each phase.
+Traces of the optimisation across passes over the pairs (SA) or iterations (QN), with a background band for each phase.
 }
 \seealso{
 \code{\link[=lavaanpl_diagnostics]{lavaanpl_diagnostics()}}

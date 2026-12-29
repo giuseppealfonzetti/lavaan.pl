@@ -49,6 +49,16 @@ is_finite_scalar <- function(x) {
   is.numeric(x) && length(x) == 1L && is.finite(x)
 }
 
+# TRUE for one finite integer-valued scalar in [min, .Machine$integer.max].
+# @param x Value to check.
+# @param min Lower bound.
+is_int_scalar <- function(x, min = 0L) {
+  is_finite_scalar(x) &&
+    x >= min &&
+    x <= .Machine$integer.max &&
+    x == trunc(x)
+}
+
 # Evaluate `expr` while preserving the caller's .Random.seed (seeding
 # with `seed` for deterministic internal draws).
 # @param expr Expression to evaluate.

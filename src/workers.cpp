@@ -84,6 +84,16 @@ void workers::PairFisher::operator()(std::size_t BEGIN, std::size_t END) {
     const pairs::Pair pair(par, r, true);
     const int nthr = pair.nthr, nlocal = pair.nlocal, n_pair_par = nthr + nlocal;
     const std::vector<int> I = pair.parameter_indices();
+    if (mode == FisherMode::matvec) {
+      bool any_nonzero = false;
+      for (int a = 0; a < n_pair_par; a++) {
+        if ((*direction)(I[a]) != 0.0) {
+          any_nonzero = true;
+          break;
+        }
+      }
+      if (!any_nonzero) continue;
+    }
     Eigen::MatrixXd info = Eigen::MatrixXd::Zero(pair.nreduced, pair.nreduced);
     pairs::pair_fisher(par.structure.items, reduced, data, pair, info);
 

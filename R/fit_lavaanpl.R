@@ -20,7 +20,8 @@ fit_lavaanpl <- function(
   check = TRUE,
   lavaan_map = NULL,
   do_fit = TRUE,
-  dx_tol = 1e-3
+  dx_tol = 1e-3,
+  numderiv = FALSE
 ) {
   start_time <- Sys.time()
   # validate inputs. a single model becomes one group.
@@ -109,7 +110,7 @@ fit_lavaanpl <- function(
     std <- standardise_covariates(fit)
 
     if (fit$method == "SA") {
-      fit_with_sa(fit, std, verbose, check)
+      fit_with_sa(fit, std, verbose, check, numderiv = numderiv)
     } else {
       fit_with_qn(fit, std, verbose)
     }

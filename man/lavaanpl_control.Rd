@@ -11,11 +11,12 @@ lavaanpl_control(method = c("QN", "SA-QN", "SA"), ...)
 
 \item{...}{Method-specific control options.
 For \code{"QN"}: \code{grtol}, \code{xtol}, \code{stepmax}, \code{maxeval}.
-For \code{"SA"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_epochs}, \code{sqn_memory},
-\code{average_epochs}, \code{decay}, \code{seed}.
-For \code{"SA-QN"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_epochs}, \code{sqn_memory}, \code{fisher_damping},
-\code{full_fisher} (\code{FALSE} starts QN from the burn-in gain instead of the full Fisher inverse),
-\code{seed}, \code{nstarts}, plus the \code{"QN"} options.}
+For \code{"SA"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_iterations},
+\code{average_iterations}, \code{tol}, \code{sqn_memory}, \code{decay}, \code{seed}.
+For \code{"SA-QN"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_iterations},
+\code{sqn_memory}, \code{fisher_damping}, \code{full_fisher} (\code{FALSE} starts QN from the
+burn-in gain instead of the full Fisher inverse), \code{seed}, \code{nstarts}, plus
+the \code{"QN"} options.}
 }
 \value{
 A control object to be passed to \code{\link[=lavaan.pl]{lavaan.pl()}} via \code{control}.
@@ -26,8 +27,8 @@ Configure optimization controls for \code{"QN"}, \code{"SA-QN"}, or \code{"SA"}.
 \details{
 \itemize{
 \item \code{"QN"} (default) runs \code{\link[ucminf:ucminf]{ucminf::ucminf()}} directly from starting values.
-\item \code{"SA-QN"} (experimental) runs the SQN burn-in of \code{"SA"}, and refines to exact optimality with \code{\link[ucminf:ucminf]{ucminf::ucminf()}}.
-\item \code{"SA"} (experimental) runs the SQN burn-in followed by a Polyak-Ruppert averaging.
+\item \code{"SA-QN"} (experimental) runs the burn-in phases of \code{"SA"} (warm-up and SQN), then refines to exact optimality with \code{\link[ucminf:ucminf]{ucminf::ucminf()}}.
+\item \code{"SA"} (experimental) runs warm-up and SQN burn-in, then frozen-gain Polyak-Ruppert averaging with batch-means stopping.
 }
 }
 \examples{
