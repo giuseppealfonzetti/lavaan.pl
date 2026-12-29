@@ -601,15 +601,17 @@ if (at_home()) {
   })
 
   local({
-    expect_true(lavInspect(
-      pmlsem(
-        "f =~ t1 + t2 + t3 + t4\nf ~ x1",
-        lavaan::Demo.growth,
-        ordered = FALSE,
-        do.fit = FALSE
-      ),
-      "options"
-    )$conditional.x)
+    expect_true(
+      lavInspect(
+        pmlsem(
+          "f =~ t1 + t2 + t3 + t4\nf ~ x1",
+          lavaan::Demo.growth,
+          ordered = FALSE,
+          do.fit = FALSE
+        ),
+        "options"
+      )$conditional.x
+    )
 
     mimic <- as.data.frame(items)
     names(mimic) <- paste0("y", 1:p)

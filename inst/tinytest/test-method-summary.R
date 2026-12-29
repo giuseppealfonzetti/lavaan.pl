@@ -204,7 +204,10 @@ local({
   expect_inherits(ll, "logLik")
   expect_equal(as.numeric(ll), ll_val)
   expect_equal(AIC(fit_lsat), -2 * ll_val + 2 * attr(ll, "df"))
-  expect_equal(BIC(fit_lsat), -2 * ll_val + log(nobs(fit_lsat)) * attr(ll, "df"))
+  expect_equal(
+    BIC(fit_lsat),
+    -2 * ll_val + log(nobs(fit_lsat)) * attr(ll, "df")
+  )
   expect_equal(
     logLik(pmlcfa(lsat_model, LSAT, std.lv = TRUE, se = "none", test = "none")),
     ll,

@@ -14,22 +14,19 @@
 
 namespace {
 
-// parallel, feasibility and step constants
+// parallel and feasibility constants
 constexpr int PARALLEL_PAIR_THRESHOLD = 8;
 constexpr int MAX_BACKTRACK_HALVINGS = 20;
 constexpr double MAX_IMPLIED_CORR = 1.0 - 1e-9;
 constexpr double MIN_POSITIVE_SCALE = 1e-6;
 constexpr double MAX_POSITIVE_SCALE = 1e6;
-constexpr double MAX_BURN_STEP = 1.0;
 
-// base Fisher, burn-in and batch-means stopping constants
+// base Fisher and batch-means stopping constants
 constexpr int BASE_FISHER_TARGET_HITS = 16;
 constexpr int CURVATURE_BATCH_MULT = 8;
 constexpr int BM_INIT_MULT = 4;
 constexpr double BM_SCALE_C = 0.25;
 constexpr int BM_MIN_BATCHES = 4;
-constexpr int BURN_UNITS = 8;
-constexpr int AVG_CAP_UNITS = 352;
 constexpr int MAX_AUTO_ITERS = 100000000;
 
 using Clock = std::chrono::steady_clock;
@@ -61,16 +58,29 @@ void reduce_pairs(Worker &worker, const std::size_t NPAIRS) {
   }
 }
 
-// Read a named entry from an Rcpp list with a fallback default.
+// Read a required named entry from an Rcpp list.
 // @param CFG Configuration list.
 // @param NAME Element name.
-// @param DEFAULT Fallback value when missing or NULL.
 template <typename T>
-T cfg_get(const Rcpp::List &CFG, const char *NAME, const T DEFAULT) {
-  if (!CFG.containsElementNamed(NAME)) return DEFAULT;
+T cfg_require(const Rcpp::List &CFG, const char *NAME) {
+  if (!CFG.containsElementNamed(NAME)) {
+    Rcpp::stop("Missing required SA configuration entry '%s'.", NAME);
+  }
   SEXP val = CFG[NAME];
-  if (Rf_isNull(val)) return DEFAULT;
+  if (Rf_isNull(val)) {
+    Rcpp::stop("Missing required SA configuration entry '%s'.", NAME);
+  }
   return Rcpp::as<T>(val);
+}
+
+// Read an optional integer entry from an Rcpp list, or -1 when missing or NULL.
+// @param CFG Configuration list.
+// @param NAME Element name.
+int cfg_optional_int(const Rcpp::List &CFG, const char *NAME) {
+  if (!CFG.containsElementNamed(NAME)) return -1;
+  SEXP val = CFG[NAME];
+  if (Rf_isNull(val)) return -1;
+  return Rcpp::as<int>(val);
 }
 
 // Ceiling of a positive value capped at MAX_AUTO_ITERS.
@@ -688,18 +698,33 @@ Rcpp::List cpp_sa(
     const Rcpp::List CONFIG
 ) {
   // unpack configuration
-  const int pairs_per_iter = cfg_get<int>(CONFIG, "pairs_per_iteration", 16);
-  const double alpha = cfg_get<double>(CONFIG, "alpha", 0.2);
-  const int burn_iters_in = cfg_get<int>(CONFIG, "burn_iterations", -1);
-  const int avg_iters_in = cfg_get<int>(CONFIG, "average_iterations", -1);
-  const double tol = cfg_get<double>(CONFIG, "tol", 0.75);
-  const int sqn_memory = std::max(0, cfg_get<int>(CONFIG, "sqn_memory", 10));
-  const double decay = cfg_get<double>(CONFIG, "decay", 0.51);
-  const bool qn_inverse = cfg_get<bool>(CONFIG, "qn_inverse", false);
-  const bool compute_fisher_inv = cfg_get<bool>(CONFIG, "compute_fisher_inverse", false);
-  const double fisher_damping = cfg_get<double>(CONFIG, "fisher_damping", 1e-4);
-  const int seed = cfg_get<int>(CONFIG, "seed", 123);
-  const bool verbose = cfg_get<bool>(CONFIG, "verbose", false);
+  const int pairs_per_iter = cfg_require<int>(CONFIG, "pairs_per_iteration");
+  const double alpha = cfg_require<double>(CONFIG, "alpha");
+  const int burn_iters_in = cfg_optional_int(CONFIG, "burn_iterations");
+  const int burn_units_in = cfg_require<int>(CONFIG, "burn_units");
+  const bool cap_burn_passes = cfg_require<bool>(CONFIG, "cap_burn_passes");
+  const double max_burn_step = cfg_require<double>(CONFIG, "max_burn_step");
+  const int sqn_memory = cfg_require<int>(CONFIG, "sqn_memory");
+  const bool qn_inverse = cfg_require<bool>(CONFIG, "qn_inverse");
+  const bool compute_fisher_inv = cfg_require<bool>(CONFIG, "compute_fisher_inverse");
+  const int seed = cfg_require<int>(CONFIG, "seed");
+  const bool verbose = cfg_require<bool>(CONFIG, "verbose");
+
+  const double fisher_damping = compute_fisher_inv
+    ? cfg_require<double>(CONFIG, "fisher_damping")
+    : NA_REAL;
+
+  const int avg_iters_in = qn_inverse ? 0 : cfg_optional_int(CONFIG, "average_iterations");
+  if (avg_iters_in != -1 && avg_iters_in < 0) {
+    Rcpp::stop("average_iterations must be NULL or non-negative.");
+  }
+  const bool run_averaging = !qn_inverse && avg_iters_in != 0;
+  const bool fixed_avg = run_averaging && avg_iters_in > 0;
+  const int max_avg_units = (run_averaging && !fixed_avg)
+    ? cfg_require<int>(CONFIG, "max_average_units")
+    : 0;
+  const double tol = run_averaging ? cfg_require<double>(CONFIG, "tol") : NA_REAL;
+  const double decay = run_averaging ? cfg_require<double>(CONFIG, "decay") : NA_REAL;
 
   if (!std::isfinite(alpha) || alpha <= 0.0 || alpha >= 1.0) {
     Rcpp::stop("alpha must be strictly between 0 and 1.");
@@ -710,16 +735,25 @@ Rcpp::List cpp_sa(
   if (burn_iters_in != -1 && burn_iters_in < 1) {
     Rcpp::stop("burn_iterations must be NULL or at least 1.");
   }
-  if (avg_iters_in != -1 && avg_iters_in < 0) {
-    Rcpp::stop("average_iterations must be NULL or non-negative.");
+  if (burn_units_in < 1) {
+    Rcpp::stop("burn_units must be at least 1.");
   }
-  if (!std::isfinite(tol) || tol <= 0.0) {
+  if (sqn_memory < 0) {
+    Rcpp::stop("sqn_memory must be non-negative.");
+  }
+  if (!std::isfinite(max_burn_step) || max_burn_step <= 0.0) {
+    Rcpp::stop("max_burn_step must be a positive finite number.");
+  }
+  if (run_averaging && !fixed_avg && max_avg_units < 1) {
+    Rcpp::stop("max_average_units must be at least 1.");
+  }
+  if (run_averaging && (!std::isfinite(tol) || tol <= 0.0)) {
     Rcpp::stop("tol must be a positive finite number.");
   }
-  if (!qn_inverse && avg_iters_in != 0 && (!std::isfinite(decay) || decay <= 0.5 || decay >= 1.0)) {
+  if (run_averaging && (!std::isfinite(decay) || decay <= 0.5 || decay >= 1.0)) {
     Rcpp::stop("decay must be strictly between 0.5 and 1.");
   }
-  if (!std::isfinite(fisher_damping) || fisher_damping <= 0.0) {
+  if (compute_fisher_inv && (!std::isfinite(fisher_damping) || fisher_damping <= 0.0)) {
     Rcpp::stop("fisher_damping must be a positive finite number.");
   }
   if (START.size() <= 0) {
@@ -754,8 +788,8 @@ Rcpp::List cpp_sa(
 
   int burn_iters = burn_iters_in > 0
     ? std::min(burn_iters_in, MAX_AUTO_ITERS)
-    : safe_ceil_int(static_cast<double>(BURN_UNITS) * static_cast<double>(unit_steps));
-  if (burn_iters_in <= 0 && qn_inverse) {
+    : safe_ceil_int(static_cast<double>(burn_units_in) * static_cast<double>(unit_steps));
+  if (burn_iters_in <= 0 && cap_burn_passes) {
     const double cap_blocks = std::max(4.0, std::floor(10.0 * static_cast<double>(engine.epoch_length) /
                                                        static_cast<double>(unit_steps)));
     const int saqn_cap = safe_ceil_int(cap_blocks * static_cast<double>(unit_steps));
@@ -793,7 +827,7 @@ Rcpp::List cpp_sa(
   // run one burn-in phase and optionally push Byrd SQN curvature pairs
   auto run_burn_phase = [&](const int start_k, const int end_k, const SaPhase phase, const bool push_sqn) {
     for (int k = start_k; k <= end_k; k++) {
-      engine.take_step(precond, eta0, MAX_BURN_STEP);
+      engine.take_step(precond, eta0, max_burn_step);
       block_count++;
       block_mean += (engine.x - block_mean) / static_cast<double>(block_count);
 
@@ -877,22 +911,23 @@ Rcpp::List cpp_sa(
   const int rejections_before_avg = engine.rejections;
   const int halved_before_avg = engine.halved_steps;
 
-  const bool run_averaging = (avg_iters_in != 0) && !qn_inverse;
-  const bool fixed_avg = (avg_iters_in > 0);
-  const int max_avg_iters = fixed_avg
-    ? std::min(avg_iters_in, MAX_AUTO_ITERS)
-    : safe_ceil_int(static_cast<double>(AVG_CAP_UNITS) * static_cast<double>(unit_steps));
+  const int max_avg_iters = !run_averaging
+    ? 0
+    : (fixed_avg
+       ? std::min(avg_iters_in, MAX_AUTO_ITERS)
+       : safe_ceil_int(static_cast<double>(max_avg_units) * static_cast<double>(unit_steps)));
 
   Eigen::VectorXd avg = engine.x;
   Eigen::VectorXd avg_delta_sum = Eigen::VectorXd::Zero(engine.df);
   int averaged = 0;
-  sa::BatchMeansStopper stopper(engine.df, x_burn, naive_se, tol, unit_steps, decay,
-                                BM_MIN_BATCHES, BM_SCALE_C, BM_INIT_MULT);
+  sa::StopEvaluation bm_eval;
   bool bm_stopped = false;
   bool bm_capped = false;
 
   const Clock::time_point avg_start = Clock::now();
   if (run_averaging && max_avg_iters > 0) {
+    sa::BatchMeansStopper stopper(engine.df, x_burn, naive_se, tol, unit_steps, decay,
+                                  BM_MIN_BATCHES, BM_SCALE_C, BM_INIT_MULT);
     const double burn_units = std::max(1.0, static_cast<double>(burn_iters) / static_cast<double>(unit_steps));
     const double decay_scale = eta0 / burn_units;
     for (int s = 1; s <= max_avg_iters; s++) {
@@ -920,6 +955,7 @@ Rcpp::List cpp_sa(
       bm_capped = !fixed_avg;
       stopper.evaluate();
     }
+    bm_eval = stopper.last_eval;
     avg = engine.ensure_feasible(x_burn + avg_delta_sum / static_cast<double>(averaged), engine.x);
     engine.record_path(avg, SaPhase::averaging);
   }
@@ -956,9 +992,9 @@ Rcpp::List cpp_sa(
     Rcpp::Named("fisher_computed") = fisher_computed,
     Rcpp::Named("invh") = inv_fisher,
     Rcpp::Named("batch_means") = Rcpp::List::create(
-      Rcpp::Named("batches") = stopper.last_eval.batches,
-      Rcpp::Named("batch_size") = stopper.last_eval.batch_size,
-      Rcpp::Named("ratio") = stopper.last_eval.ratio,
+      Rcpp::Named("batches") = bm_eval.batches,
+      Rcpp::Named("batch_size") = bm_eval.batch_size,
+      Rcpp::Named("ratio") = bm_eval.ratio,
       Rcpp::Named("tol") = tol,
       Rcpp::Named("stopped") = bm_stopped,
       Rcpp::Named("capped") = bm_capped,

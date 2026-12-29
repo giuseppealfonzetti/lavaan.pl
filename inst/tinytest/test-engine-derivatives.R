@@ -474,7 +474,10 @@ if (at_home()) {
       )
     }
     expect_derivatives(
-      engine_only(data_missing, build_mean_scale_model("delta", "direct", TRUE)),
+      engine_only(
+        data_missing,
+        build_mean_scale_model("delta", "direct", TRUE)
+      ),
       info = "delta/direct/TRUE"
     )
   })

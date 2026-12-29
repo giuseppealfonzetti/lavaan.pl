@@ -27,7 +27,10 @@ local({
       tol = 0.75,
       sqn_memory = 10L,
       decay = 0.51,
-      seed = 123L
+      seed = 123L,
+      burn_units = 8L,
+      max_average_units = 352L,
+      max_burn_step = 1
     )
   )
   expect_equal(
@@ -38,6 +41,8 @@ local({
       burn_iterations = NULL,
       sqn_memory = 10L,
       seed = 123L,
+      burn_units = NULL,
+      max_burn_step = 1,
       fisher_damping = 1e-4,
       full_fisher = TRUE,
       grtol = 1e-6,
@@ -51,22 +56,32 @@ local({
     "SA",
     seed = 0,
     burn_iterations = 60,
-    average_iterations = 80
+    average_iterations = 80,
+    burn_units = 12,
+    max_average_units = 500,
+    max_burn_step = 0.5
   )
   expect_identical(sa_custom$seed, 0L)
   expect_identical(sa_custom$burn_iterations, 60L)
   expect_identical(sa_custom$average_iterations, 80L)
+  expect_identical(sa_custom$burn_units, 12L)
+  expect_identical(sa_custom$max_average_units, 500L)
+  expect_identical(sa_custom$max_burn_step, 0.5)
   saqn_custom <- lavaanpl_control(
     "SA-QN",
     seed = 0,
     nstarts = 2,
     sqn_memory = 5,
-    full_fisher = FALSE
+    full_fisher = FALSE,
+    burn_units = 10,
+    max_burn_step = 0.25
   )
   expect_identical(saqn_custom$seed, 0L)
   expect_identical(saqn_custom$nstarts, 2L)
   expect_identical(saqn_custom$sqn_memory, 5L)
   expect_false(saqn_custom$full_fisher)
+  expect_identical(saqn_custom$burn_units, 10L)
+  expect_identical(saqn_custom$max_burn_step, 0.25)
 })
 
 #### Control constructors validate their arguments ####
@@ -82,9 +97,20 @@ local({
     quote(lavaanpl_control("SA-QN", alpha = 0)),
     quote(lavaanpl_control("SA-QN", nstarts = 0)),
     quote(lavaanpl_control("SA-QN", full_fisher = NA)),
+    quote(lavaanpl_control("SA-QN", burn_units = 0)),
+    quote(lavaanpl_control("SA-QN", max_burn_step = 0)),
     quote(lavaanpl_control("SA", pairs_per_iteration = 0)),
     quote(lavaanpl_control("SA", burn_iterations = 0)),
+    quote(lavaanpl_control("SA", burn_units = 0)),
+    quote(lavaanpl_control("SA", burn_units = NULL)),
+    quote(lavaanpl_control("SA", burn_units = 2.5)),
     quote(lavaanpl_control("SA", average_iterations = 0)),
+    quote(lavaanpl_control("SA", max_average_units = 0)),
+    quote(lavaanpl_control("SA", max_average_units = NULL)),
+    quote(lavaanpl_control("SA", max_burn_step = 0)),
+    quote(lavaanpl_control("SA", max_burn_step = -1)),
+    quote(lavaanpl_control("SA", max_burn_step = Inf)),
+    quote(lavaanpl_control("SA", max_burn_step = NA)),
     quote(lavaanpl_control("SA", tol = 0)),
     quote(lavaanpl_control("SA", tol = NA)),
     quote(lavaanpl_control("SA", tol = Inf)),
@@ -106,8 +132,11 @@ local({
     quote(lavaanpl_control("SA", fisher_damping = 1e-4)),
     quote(lavaanpl_control("SA-QN", tol = 1)),
     quote(lavaanpl_control("SA-QN", average_iterations = 10)),
+    quote(lavaanpl_control("SA-QN", max_average_units = 100)),
     quote(lavaanpl_control("SA", gain = "hessian")),
-    quote(lavaanpl_control("QN", average_iterations = 5))
+    quote(lavaanpl_control("QN", average_iterations = 5)),
+    quote(lavaanpl_control("QN", burn_units = 4)),
+    quote(lavaanpl_control("QN", max_burn_step = 1))
   )) {
     expect_error(eval(expr), "unused argument", info = deparse1(expr))
   }

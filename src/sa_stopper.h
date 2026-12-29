@@ -25,9 +25,9 @@ struct BatchMeansStopper {
   int batch_mult = 1;
   int batch_size = 1;
   int min_batches = 4;
-  double beta = 0.755;
+  double beta = 0.0;
   double scale_c = 0.25;
-  double tol = 0.75;
+  double tol = 0.0;
   bool pending_merge = false;
 
   // burn-in reference point and naive SE scale

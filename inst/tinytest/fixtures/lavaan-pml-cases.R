@@ -32,8 +32,18 @@ bfi_800 <- bfi_sample(twelve_items, 800)
 
 simulated_loadings <- build_loadings(12, 2, "simple")
 simulated_loadings[is.na(simulated_loadings)] <- c(
-  .4, .5, .6, .7, .8, .9,
-  .4, .5, .6, .7, .8, .9
+  .4,
+  .5,
+  .6,
+  .7,
+  .8,
+  .9,
+  .4,
+  .5,
+  .6,
+  .7,
+  .8,
+  .9
 )
 simulated_complete <- sim_ordinal_data(
   1000,
@@ -251,7 +261,13 @@ covariate_case <- function(
   data = mimic_data,
   test = "mean.var.adjusted"
 ) {
-  pml_case("sem", paste(mimic_items, regressions, sep = "\n"), data, test = test, ...)
+  pml_case(
+    "sem",
+    paste(mimic_items, regressions, sep = "\n"),
+    data,
+    test = test,
+    ...
+  )
 }
 
 multigroup_extra_case <- function(
@@ -297,10 +313,17 @@ lavaan_pml_cases <- c(
   setNames(lapply(grid, grid_case), paste0("grid/", names(grid))),
   list(
     "mixed/std.lv" = pml_case(
-      "cfa", mimic_items, mixed_data, std.lv = TRUE, test = "mean.var.adjusted"
+      "cfa",
+      mimic_items,
+      mixed_data,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
     ),
     "mixed/marker" = pml_case(
-      "cfa", mimic_items, mixed_data, test = "mean.var.adjusted"
+      "cfa",
+      mimic_items,
+      mixed_data,
+      test = "mean.var.adjusted"
     ),
     "mixed/ordinal marker" = pml_case(
       "cfa",
@@ -354,7 +377,11 @@ lavaan_pml_cases <- c(
       test = "mean.var.adjusted"
     ),
     "mixed/mostly numeric" = pml_case(
-      "cfa", mimic_items, mixed_numeric, std.lv = TRUE, test = "mean.var.adjusted"
+      "cfa",
+      mimic_items,
+      mixed_numeric,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
     ),
     "mixed/all numeric" = pml_case(
       "cfa",
@@ -369,22 +396,36 @@ lavaan_pml_cases <- c(
     "covariates/many strata" = covariate_case("f ~ x1 + z2"),
     "covariates/direct effect" = covariate_case("f ~ x1 + x2\ny1 ~ x2"),
     "covariates/direct effect only" = covariate_case("y1 ~ x2 + z1"),
-    "covariates/theta" = covariate_case("f ~ x1 + x2", parameterization = "theta"),
+    "covariates/theta" = covariate_case(
+      "f ~ x1 + x2",
+      parameterization = "theta"
+    ),
     "covariates/equal effects" = covariate_case("f ~ b*x1 + b*x2"),
     "covariates/two groups" = covariate_case(
-      "f ~ x1 + x2", group = "g", std.lv = TRUE
+      "f ~ x1 + x2",
+      group = "g",
+      std.lv = TRUE
     ),
     "covariates/group equal" = covariate_case(
-      "f ~ x1 + x2", group = "g", group.equal = c("loadings", "thresholds")
+      "f ~ x1 + x2",
+      group = "g",
+      group.equal = c("loadings", "thresholds")
     ),
     "covariates/pairwise" = covariate_case(
-      "f ~ x1 + x2", missing = "pairwise", data = mimic_missing
+      "f ~ x1 + x2",
+      missing = "pairwise",
+      data = mimic_missing
     ),
     "covariates/clusters" = covariate_case(
-      "f ~ x1 + x2", test = "none", cluster = "cl"
+      "f ~ x1 + x2",
+      test = "none",
+      cluster = "cl"
     ),
     "growth/linear" = pml_case(
-      "growth", growth_model, growth_data, test = "mean.var.adjusted"
+      "growth",
+      growth_model,
+      growth_data,
+      test = "mean.var.adjusted"
     ),
     "growth/covariates" = pml_case(
       "growth",
@@ -399,7 +440,10 @@ lavaan_pml_cases <- c(
       test = "mean.var.adjusted"
     ),
     "mediation/serial" = pml_case(
-      "sem", serial_mediation, mimic_data, test = "mean.var.adjusted"
+      "sem",
+      serial_mediation,
+      mimic_data,
+      test = "mean.var.adjusted"
     ),
     "mediation/serial, theta" = pml_case(
       "sem",
@@ -421,7 +465,11 @@ lavaan_pml_cases <- c(
       test = "mean.var.adjusted"
     ),
     "nested/correlated" = pml_case(
-      "cfa", two_factors_five_items, bfi, std.lv = TRUE, test = "mean.var.adjusted"
+      "cfa",
+      two_factors_five_items,
+      bfi,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
     ),
     "nested/orthogonal" = pml_case(
       "cfa",
@@ -552,7 +600,11 @@ lavaan_pml_cases <- c(
       test = "mean.var.adjusted"
     ),
     "latent covariances/free" = pml_case(
-      "cfa", three_factors_four_items, bfi_800, std.lv = TRUE, test = "mean.var.adjusted"
+      "cfa",
+      three_factors_four_items,
+      bfi_800,
+      std.lv = TRUE,
+      test = "mean.var.adjusted"
     ),
     "latent covariances/zero" = pml_case(
       "cfa",
@@ -666,10 +718,12 @@ lavaan_pml_cases <- c(
   multigroup_cases("theta"),
   list(
     "multigroup-extra/latent variances" = multigroup_extra_case(
-      two_factors_three_items, c("loadings", "lv.variances")
+      two_factors_three_items,
+      c("loadings", "lv.variances")
     ),
     "multigroup-extra/latent covariances" = multigroup_extra_case(
-      two_factors_three_items, c("loadings", "lv.covariances")
+      two_factors_three_items,
+      c("loadings", "lv.covariances")
     ),
     "multigroup-extra/latent variances and covariances, marker" = multigroup_extra_case(
       two_factors_three_items,
@@ -681,7 +735,8 @@ lavaan_pml_cases <- c(
       c("thresholds", "loadings", "intercepts", "means")
     ),
     "multigroup-extra/residuals" = multigroup_extra_case(
-      two_factors_three_items, c("thresholds", "loadings", "residuals")
+      two_factors_three_items,
+      c("thresholds", "loadings", "residuals")
     ),
     "multigroup-extra/residuals, theta" = multigroup_extra_case(
       two_factors_three_items,
@@ -703,7 +758,10 @@ lavaan_pml_cases <- c(
       group.partial = "A =~ A2"
     ),
     "multigroup-extra/clusters" = multigroup_extra_case(
-      two_factors_three_items, "loadings", cluster = "cl", test = "none"
+      two_factors_three_items,
+      "loadings",
+      cluster = "cl",
+      test = "none"
     ),
     "multigroup-extra/weights normalised within groups" = multigroup_extra_case(
       two_factors_three_items,
@@ -733,7 +791,9 @@ pml_summary <- function(fit, with_vcov) {
         c("stat", "stat.group", "df", "pvalue", "scaling.factor")
       )]
     }),
-    fit_measures = if (!identical(lavaan::lavInspect(fit, "options")$test, "none")) {
+    fit_measures = if (
+      !identical(lavaan::lavInspect(fit, "options")$test, "none")
+    ) {
       unclass(fitMeasures(fit))
     }
   )

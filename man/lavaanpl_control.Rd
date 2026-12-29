@@ -11,12 +11,15 @@ lavaanpl_control(method = c("QN", "SA-QN", "SA"), ...)
 
 \item{...}{Method-specific control options.
 For \code{"QN"}: \code{grtol}, \code{xtol}, \code{stepmax}, \code{maxeval}.
-For \code{"SA"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_iterations},
-\code{average_iterations}, \code{tol}, \code{sqn_memory}, \code{decay}, \code{seed}.
-For \code{"SA-QN"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_iterations},
-\code{sqn_memory}, \code{fisher_damping}, \code{full_fisher} (\code{FALSE} starts QN from the
-burn-in gain instead of the full Fisher inverse), \code{seed}, \code{nstarts}, plus
-the \code{"QN"} options.}
+For \code{"SA"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_iterations} (overrides
+\code{burn_units}), \code{average_iterations} (fixes averaging length and overrides
+\code{max_average_units}), \code{tol}, \code{sqn_memory}, \code{decay}, \code{seed}, \code{burn_units},
+\code{max_average_units}, \code{max_burn_step}.
+For \code{"SA-QN"}: \code{pairs_per_iteration}, \code{alpha}, \code{burn_iterations} (overrides
+\code{burn_units}), \code{sqn_memory}, \code{fisher_damping}, \code{full_fisher} (\code{FALSE}
+starts QN from the burn-in gain instead of the full Fisher inverse),
+\code{seed}, \code{nstarts}, \code{burn_units} (\code{NULL} caps automatic burn-in at 10
+passes), \code{max_burn_step}, plus the \code{"QN"} options.}
 }
 \value{
 A control object to be passed to \code{\link[=lavaan.pl]{lavaan.pl()}} via \code{control}.

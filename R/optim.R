@@ -201,7 +201,7 @@ fit_with_sa <- function(fit, std, verbose, check, numderiv = FALSE) {
     bm <- opt$batch_means
     if (is.na(bm$ratio) || bm$batches < 4L) {
       detail <- "before enough batch-means batches were formed"
-      hint <- "Set {.arg average_iterations} or use {.code lavaanpl_control(\"QN\")}."
+      hint <- "Raise {.arg max_average_units}, set {.arg average_iterations}, or use {.code lavaanpl_control(\"QN\")}."
     } else if (bm$ratio <= bm$tol) {
       cause <- if (opt$skipped_averaging > 0) {
         "because skipped steps prevented stopping"
@@ -216,7 +216,7 @@ fit_with_sa <- function(fit, std, verbose, check, numderiv = FALSE) {
         " ",
         cause
       )
-      hint <- "Set {.arg average_iterations} or use {.code lavaanpl_control(\"QN\")}."
+      hint <- "Raise {.arg max_average_units}, set {.arg average_iterations}, or use {.code lavaanpl_control(\"QN\")}."
     } else {
       detail <- paste0(
         "with batch-means ratio ",
@@ -224,7 +224,7 @@ fit_with_sa <- function(fit, std, verbose, check, numderiv = FALSE) {
         " above {.arg tol} = ",
         signif(bm$tol, 3)
       )
-      hint <- "For more precision, set {.arg average_iterations} or use {.code lavaanpl_control(\"QN\")}."
+      hint <- "For more precision, raise {.arg max_average_units}, set {.arg average_iterations}, or use {.code lavaanpl_control(\"QN\")}."
     }
     cli_warn(
       c(
@@ -256,18 +256,24 @@ run_sa <- function(start, obj, lincon, control, verbose) {
   cfg <- list(
     pairs_per_iteration = control$pairs_per_iteration,
     alpha = control$alpha,
-    burn_iterations = control$burn_iterations %||% -1L,
-    average_iterations = if (saqn) 0L else
-      (control$average_iterations %||% -1L),
-    tol = if (saqn) 0.75 else control$tol,
+    burn_iterations = control$burn_iterations,
+    burn_units = control$burn_units %||% default_burn_units,
+    cap_burn_passes = saqn && is.null(control$burn_units),
+    max_burn_step = control$max_burn_step,
     sqn_memory = control$sqn_memory,
-    decay = if (saqn) 0.51 else control$decay,
     qn_inverse = saqn,
     compute_fisher_inverse = saqn && control$full_fisher,
-    fisher_damping = if (saqn) control$fisher_damping else 1e-4,
     seed = control$seed,
     verbose = verbose
   )
+  if (saqn) {
+    cfg$fisher_damping <- control$fisher_damping
+  } else {
+    cfg$average_iterations <- control$average_iterations
+    cfg$max_average_units <- control$max_average_units
+    cfg$tol <- control$tol
+    cfg$decay <- control$decay
+  }
   cpp_sa(
     START = start[lincon$free_idx],
     K = if (isTRUE(lincon$is_identity)) matrix(0, 0, 0) else lincon$K,

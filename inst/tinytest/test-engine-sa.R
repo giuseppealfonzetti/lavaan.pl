@@ -64,7 +64,11 @@ local({
         fit_saqn$init,
         fit_saqn,
         fit_saqn$lincon,
-        lavaanpl_control("SA", pairs_per_iteration = 4, average_iterations = 20),
+        lavaanpl_control(
+          "SA",
+          pairs_per_iteration = 4,
+          average_iterations = 20
+        ),
         FALSE
       )$invh
     ),
@@ -136,6 +140,152 @@ local({
   )
   expect_true(fit_cap$sto_fit$batch_means$capped)
 
+  w_lsat <- as.integer(ceiling(1 / fit_sa$sto_fit$eta0))
+  res_bu2 <- lavaan.pl:::run_sa(
+    fit_qn$init,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control(
+      "SA",
+      pairs_per_iteration = 4,
+      burn_units = 2,
+      average_iterations = 10
+    ),
+    FALSE
+  )
+  expect_identical(res_bu2$burn_iterations, 2L * w_lsat)
+  expect_identical(res_bu2$warmup_iterations, 2L * w_lsat)
+  expect_identical(res_bu2$sqn_iterations, 0L)
+
+  res_bu6 <- lavaan.pl:::run_sa(
+    fit_qn$init,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control(
+      "SA",
+      pairs_per_iteration = 4,
+      burn_units = 6,
+      average_iterations = 10
+    ),
+    FALSE
+  )
+  expect_identical(res_bu6$burn_iterations, 6L * w_lsat)
+  expect_identical(res_bu6$warmup_iterations, 3L * w_lsat)
+  expect_identical(res_bu6$sqn_iterations, 3L * w_lsat)
+
+  res_bu_override <- lavaan.pl:::run_sa(
+    fit_qn$init,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control(
+      "SA",
+      pairs_per_iteration = 4,
+      burn_units = 6,
+      burn_iterations = 12,
+      average_iterations = 10
+    ),
+    FALSE
+  )
+  expect_identical(res_bu_override$burn_iterations, 12L)
+
+  res_saqn_auto <- lavaan.pl:::run_sa(
+    fit_qn$init,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control("SA-QN", pairs_per_iteration = 4, full_fisher = FALSE),
+    FALSE
+  )
+  expect_identical(res_saqn_auto$burn_iterations, 6L * w_lsat)
+  expect_true(is.na(res_saqn_auto$batch_means$tol))
+  res_saqn_bu10 <- lavaan.pl:::run_sa(
+    fit_qn$init,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control(
+      "SA-QN",
+      pairs_per_iteration = 4,
+      burn_units = 10,
+      full_fisher = FALSE
+    ),
+    FALSE
+  )
+  expect_identical(res_saqn_bu10$burn_iterations, 10L * w_lsat)
+  expect_identical(res_saqn_bu10$warmup_iterations, 5L * w_lsat)
+  expect_identical(res_saqn_bu10$sqn_iterations, 5L * w_lsat)
+
+  expect_warning(
+    fit_avg_cap <- lavaan.pl:::fit_lavaanpl(
+      lsat_data,
+      lsat_mod,
+      control = lavaanpl_control(
+        "SA",
+        pairs_per_iteration = 4,
+        max_average_units = 2
+      )
+    ),
+    "before enough\\s+batch-means batches",
+    class = "lavaanpl_convergence"
+  )
+  expect_true(fit_avg_cap$sto_fit$batch_means$capped)
+  expect_identical(fit_avg_cap$sto_fit$averaged, 2L * w_lsat)
+
+  res_avg_override <- lavaan.pl:::run_sa(
+    fit_qn$init,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control(
+      "SA",
+      pairs_per_iteration = 4,
+      max_average_units = 2,
+      average_iterations = 15
+    ),
+    FALSE
+  )
+  expect_identical(res_avg_override$averaged, 15L)
+  expect_true(res_avg_override$batch_means$fixed)
+  expect_false(res_avg_override$batch_means$capped)
+
+  lsat_blocks <- lavaan.pl:::parameter_blocks(lsat_mod, lsat_data$nthr)
+  start_shifted <- replace(
+    fit_qn$parameter_vector,
+    lsat_blocks == "tau",
+    fit_qn$parameter_vector[lsat_blocks == "tau"] + 0.5
+  )
+  res_step_tiny <- lavaan.pl:::run_sa(
+    start_shifted,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control(
+      "SA-QN",
+      pairs_per_iteration = 4,
+      burn_iterations = 10,
+      max_burn_step = 1e-4,
+      full_fisher = FALSE
+    ),
+    FALSE
+  )
+  res_step_default <- lavaan.pl:::run_sa(
+    start_shifted,
+    fit_qn,
+    fit_qn$lincon,
+    lavaanpl_control(
+      "SA-QN",
+      pairs_per_iteration = 4,
+      burn_iterations = 10,
+      max_burn_step = 1,
+      full_fisher = FALSE
+    ),
+    FALSE
+  )
+  expect_true(
+    max(abs(res_step_tiny$parameter_vector - start_shifted)) <=
+      10 * 1e-4 + 1e-12
+  )
+  expect_true(
+    max(abs(res_step_default$parameter_vector - start_shifted)) >
+      10 * max(abs(res_step_tiny$parameter_vector - start_shifted))
+  )
+
   first_lambda <- which(
     lavaan.pl:::parameter_blocks(lsat_mod, lsat_data$nthr) == "lambda"
   )[1L]
@@ -147,6 +297,28 @@ local({
       start = replace(fit_qn$parameter_vector, first_lambda, 5)
     ),
     "outside the parameter space"
+  )
+  expect_error(
+    lavaan.pl:::cpp_sa(
+      START = fit_qn$init[fit_qn$lincon$free_idx],
+      K = matrix(0, 0, 0),
+      C = fit_qn$lincon$c,
+      MODEL = fit_qn$model$models,
+      DATA = fit_qn$cpp_inputs,
+      CONFIG = list()
+    ),
+    "Missing required SA configuration entry"
+  )
+  expect_error(
+    lavaan.pl:::cpp_sa(
+      START = fit_qn$init[fit_qn$lincon$free_idx],
+      K = matrix(0, 0, 0),
+      C = fit_qn$lincon$c,
+      MODEL = fit_qn$model$models,
+      DATA = fit_qn$cpp_inputs,
+      CONFIG = list(pairs_per_iteration = NULL)
+    ),
+    "Missing required SA configuration entry"
   )
 
   nms <- lavaan.pl:::parameter_names(lsat_data, lsat_mod)

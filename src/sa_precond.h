@@ -68,7 +68,7 @@ struct PreconditionerBlock {
 // Limited-memory SQN gain with pinned scale pairs and FIFO Byrd pairs.
 struct SqnPreconditioner {
   // configuration and state flags
-  int memory = 10;
+  int memory = 0;
   int dim = 0;
   bool frozen = false;
   bool use_blocks = false;

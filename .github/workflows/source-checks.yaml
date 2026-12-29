@@ -1,6 +1,5 @@
-# Fast checks of the source tree without installing packages: R code is
-# formatted with air (settings in air.toml), and R/ calls no unexported
-# function of another package with `:::`.
+# Fast checks of the source tree without installing packages. Verifies air
+# formatting (air.toml), no `:::` calls in R/, and no references to local/.
 on:
   push:
     branches: [main, master, dev]
@@ -32,5 +31,12 @@ jobs:
         run: |
           if grep -n '^[^#]*:::' R/*.R; then
             echo "::error::Do not use ::: in R/ (CRAN policy)"
+            exit 1
+          fi
+
+      - name: "Check for local/ "
+        run: |
+          if grep -rnIE '(^|[^[:alnum:]_./-])local/' R/ src/ inst/ man/ vignettes/; then
+            echo "::error::Do not reference local/"
             exit 1
           fi

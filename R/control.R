@@ -9,12 +9,15 @@
 #' @param method Estimation method: `"QN"`, `"SA-QN"`, or `"SA"`.
 #' @param ... Method-specific control options.
 #'   For `"QN"`: `grtol`, `xtol`, `stepmax`, `maxeval`.
-#'   For `"SA"`: `pairs_per_iteration`, `alpha`, `burn_iterations`,
-#'   `average_iterations`, `tol`, `sqn_memory`, `decay`, `seed`.
-#'   For `"SA-QN"`: `pairs_per_iteration`, `alpha`, `burn_iterations`,
-#'   `sqn_memory`, `fisher_damping`, `full_fisher` (`FALSE` starts QN from the
-#'   burn-in gain instead of the full Fisher inverse), `seed`, `nstarts`, plus
-#'   the `"QN"` options.
+#'   For `"SA"`: `pairs_per_iteration`, `alpha`, `burn_iterations` (overrides
+#'   `burn_units`), `average_iterations` (fixes averaging length and overrides
+#'   `max_average_units`), `tol`, `sqn_memory`, `decay`, `seed`, `burn_units`,
+#'   `max_average_units`, `max_burn_step`.
+#'   For `"SA-QN"`: `pairs_per_iteration`, `alpha`, `burn_iterations` (overrides
+#'   `burn_units`), `sqn_memory`, `fisher_damping`, `full_fisher` (`FALSE`
+#'   starts QN from the burn-in gain instead of the full Fisher inverse),
+#'   `seed`, `nstarts`, `burn_units` (`NULL` caps automatic burn-in at 10
+#'   passes), `max_burn_step`, plus the `"QN"` options.
 #' @return A control object to be passed to [lavaan.pl()] via `control`.
 #' @seealso [lavaan.pl()], [lavaanpl_diagnostics()], [ucminf::ucminf()]
 #' @examples
@@ -67,7 +70,10 @@ validate_burnin_control <- function(
   alpha,
   burn_iterations,
   sqn_memory,
-  seed
+  seed,
+  burn_units,
+  max_burn_step,
+  allow_null_burn_units = FALSE
 ) {
   check_control(
     is_int_scalar(pairs_per_iteration, min = 1L),
@@ -83,6 +89,21 @@ validate_burnin_control <- function(
     is.null(burn_iterations) || is_int_scalar(burn_iterations, min = 1L),
     "burn_iterations",
     "NULL or a positive integer"
+  )
+  check_control(
+    (allow_null_burn_units && is.null(burn_units)) ||
+      is_int_scalar(burn_units, min = 1L),
+    "burn_units",
+    if (allow_null_burn_units) {
+      "NULL or a positive integer"
+    } else {
+      "a positive integer"
+    }
+  )
+  check_control(
+    is_finite_scalar(max_burn_step) && max_burn_step > 0,
+    "max_burn_step",
+    "a positive finite number"
   )
   check_control(
     is_int_scalar(sqn_memory, min = 0L),
@@ -101,9 +122,13 @@ validate_burnin_control <- function(
       as.integer(burn_iterations)
     },
     sqn_memory = as.integer(sqn_memory),
-    seed = as.integer(seed)
+    seed = as.integer(seed),
+    burn_units = if (!is.null(burn_units)) as.integer(burn_units),
+    max_burn_step = max_burn_step
   )
 }
+
+default_burn_units <- 8L
 
 #' @noRd
 set_sa_control <- function(
@@ -114,19 +139,29 @@ set_sa_control <- function(
   tol = 0.75,
   sqn_memory = 10,
   decay = 0.51,
-  seed = 123
+  seed = 123,
+  burn_units = default_burn_units,
+  max_average_units = 352,
+  max_burn_step = 1
 ) {
   burn <- validate_burnin_control(
     pairs_per_iteration = pairs_per_iteration,
     alpha = alpha,
     burn_iterations = burn_iterations,
     sqn_memory = sqn_memory,
-    seed = seed
+    seed = seed,
+    burn_units = burn_units,
+    max_burn_step = max_burn_step
   )
   check_control(
     is.null(average_iterations) || is_int_scalar(average_iterations, min = 1L),
     "average_iterations",
     "NULL or a positive integer"
+  )
+  check_control(
+    is_int_scalar(max_average_units, min = 1L),
+    "max_average_units",
+    "a positive integer"
   )
   check_control(
     is_finite_scalar(tol) && tol > 0,
@@ -148,7 +183,10 @@ set_sa_control <- function(
     tol = tol,
     sqn_memory = burn$sqn_memory,
     decay = decay,
-    seed = burn$seed
+    seed = burn$seed,
+    burn_units = burn$burn_units,
+    max_average_units = as.integer(max_average_units),
+    max_burn_step = burn$max_burn_step
   )
   class(out) <- "lavaanpl_sa_control"
   out
@@ -167,14 +205,19 @@ set_saqn_control <- function(
   grtol = 1e-6,
   xtol = 1e-12,
   stepmax = 1,
-  maxeval = 500
+  maxeval = 500,
+  burn_units = NULL,
+  max_burn_step = 1
 ) {
   burn <- validate_burnin_control(
     pairs_per_iteration = pairs_per_iteration,
     alpha = alpha,
     burn_iterations = burn_iterations,
     sqn_memory = sqn_memory,
-    seed = seed
+    seed = seed,
+    burn_units = burn_units,
+    max_burn_step = max_burn_step,
+    allow_null_burn_units = TRUE
   )
   check_control(
     is_finite_scalar(fisher_damping) && fisher_damping > 0,
