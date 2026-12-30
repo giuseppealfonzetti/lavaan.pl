@@ -13,7 +13,14 @@ local({
     if (has_tinyplot) {
       expr
     } else {
-      expect_warning(expr, "tinyplot", class = "lavaanpl_plot", strict = TRUE)
+      val <- NULL
+      expect_warning(
+        val <- expr,
+        "tinyplot",
+        class = "lavaanpl_plot",
+        strict = TRUE
+      )
+      val
     }
   }
 

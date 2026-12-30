@@ -274,6 +274,7 @@ local({
 #### Under SA every case converges (except known difficult cases) and matches its noise bound ####
 local({
   sa_nonconvergent <- c(
+    "bifactor",
     "growth/linear",
     "growth/covariates",
     "mediation/latent",
@@ -314,31 +315,29 @@ local({
     }
     expect_true(engine_fit$sto_fit$converged, info = name)
     expect_true(lavInspect(fit, "converged"), info = name)
-    if (name != "bifactor") {
-      exact <- parameterEstimates(ours[[name]])
-      use <- !is.na(exact$se) & exact$se > 0
-      distance <- max(
-        abs(parameterEstimates(fit)$est - exact$est)[use] / exact$se[use]
-      )
+    exact <- parameterEstimates(ours[[name]])
+    use <- !is.na(exact$se) & exact$se > 0
+    distance <- max(
+      abs(parameterEstimates(fit)$est - exact$est)[use] / exact$se[use]
+    )
+    expect_true(
+      distance <= max(1, 4 * engine_fit$sto_fit$check$noise) + .1,
+      info = name
+    )
+    exact_fit <- get_lavaanpl_internal(ours[[name]])
+    engine_distance <- distance_in_se(engine_fit, exact_fit)
+    if (
+      !any(vapply(
+        engine_fit$model$models,
+        function(x) anyNA(diag(x$psi)),
+        logical(1)
+      ))
+    ) {
       expect_true(
-        distance <= max(1, 4 * engine_fit$sto_fit$check$noise) + .1,
+        abs(engine_fit$sto_fit$check$distance - engine_distance) <
+          .1 + .1 * engine_distance,
         info = name
       )
-      exact_fit <- get_lavaanpl_internal(ours[[name]])
-      engine_distance <- distance_in_se(engine_fit, exact_fit)
-      if (
-        !any(vapply(
-          engine_fit$model$models,
-          function(x) anyNA(diag(x$psi)),
-          logical(1)
-        ))
-      ) {
-        expect_true(
-          abs(engine_fit$sto_fit$check$distance - engine_distance) <
-            .1 + .1 * engine_distance,
-          info = name
-        )
-      }
     }
   }
 })

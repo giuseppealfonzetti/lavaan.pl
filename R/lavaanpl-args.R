@@ -214,6 +214,17 @@ validate_lavaanpl_args <- function(
       )
     )
   }
+  if (
+    identical(requested_se, "bootstrap") &&
+      !is.null(lavargs$bootstrap) &&
+      !is_int_scalar(lavargs$bootstrap, min = 2L)
+  ) {
+    cli_abort(
+      "{.arg bootstrap} must be an integer >= 2 when {.code se = \"bootstrap\"}.",
+      class = "lavaanpl_args",
+      call = NULL
+    )
+  }
 
   # model features and do.fit
   pt <- if (is.character(model)) {
